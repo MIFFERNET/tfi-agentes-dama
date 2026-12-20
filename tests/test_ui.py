@@ -266,7 +266,7 @@ def test_ui_asks_for_duration_when_revising_pending_proposal(tmp_path, monkeypat
     )
 
 
-def test_ui_regenerates_and_saves_exact_requested_duration(tmp_path, monkeypatch):
+def test_ui_regenerates_two_week_plan_without_replacing_revision_form(tmp_path, monkeypatch):
     database_path = tmp_path / "study.sqlite"
     monkeypatch.setenv("STUDY_PROGRESS_PATH", str(database_path))
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
@@ -325,22 +325,21 @@ def test_ui_regenerates_and_saves_exact_requested_duration(tmp_path, monkeypatch
 
     def generate_revised_plan(self, prompt, *, system_instruction):
         request = json.loads(prompt)
-        assert request["expected_weeks"] == 3
+        assert request["expected_weeks"] == 2
         return json.dumps({
             "action": "final",
             "result_kind": "plan",
-            "final_answer": "Plan revisado para tres semanas.",
+            "final_answer": "Plan revisado para dos semanas.",
             "plan": {
                 "topic": topic,
                 "hours_per_week": 3,
-                "weeks": 3,
+                "weeks": 2,
                 "diagnostic_level": "inicial",
                 "diagnostic_summary": "Necesita comenzar por conceptos y ejemplos.",
                 "summary": "Construir una comprensión inicial de gobernanza de datos.",
                 "weekly_plan": [
                     {"week": 1, "focus": "Conceptos", "practice": "Definir un caso."},
                     {"week": 2, "focus": "Roles", "practice": "Asignar responsables."},
-                    {"week": 3, "focus": "Políticas", "practice": "Proponer una política."},
                 ],
                 "source_ids": [source_id],
             },
@@ -356,7 +355,10 @@ def test_ui_regenerates_and_saves_exact_requested_duration(tmp_path, monkeypatch
         for item in app.number_input
         if item.label == "¿En cuántas semanas querés completar el plan?"
     )
-    duration_input.set_value(3)
+    duration_input.set_value(2)
+    next(
+        item for item in app.text_area if item.label == "¿Qué más querés ajustar?"
+    ).set_value("Priorizá conceptos y roles.")
     next(
         item
         for item in app.form_submit_button
@@ -367,8 +369,10 @@ def test_ui_regenerates_and_saves_exact_requested_duration(tmp_path, monkeypatch
     assert not app.exception
     assert updated["status"] == "pending_approval"
     assert updated["proposal_version"] == 2
-    assert updated["proposal"].weeks == 3
-    assert len(updated["proposal"].weekly_plan) == 3
+    assert updated["proposal"].weeks == 2
+    assert len(updated["proposal"].weekly_plan) == 2
+    assert app.session_state[f"weeks_{run_id}"] == 2
+    assert app.session_state[f"revision_{run_id}"] == ""
 
 
 def test_ui_declines_daily_schedule_without_changing_proposal(tmp_path, monkeypatch):
