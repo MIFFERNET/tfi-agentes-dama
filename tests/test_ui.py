@@ -372,6 +372,11 @@ def test_ui_regenerates_two_week_plan_without_replacing_revision_form(tmp_path, 
     assert updated["proposal"].weeks == 2
     assert len(updated["proposal"].weekly_plan) == 2
     assert app.session_state[f"weeks_{run_id}"] == 2
+    assert any("propuesta v2" in item.value for item in app.markdown)
+    assert any("Semana 2: Roles" in item.value for item in app.markdown)
+    assert any("Se generó la propuesta v2" in item.value for item in app.success)
+
+    app.run()
     assert app.session_state[f"revision_{run_id}"] == ""
 
 

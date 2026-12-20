@@ -259,13 +259,7 @@ if learner_id:
         st.caption("No hay propuestas pendientes de aprobación.")
     for run in pending_runs:
         proposal = run["proposal"]
-        st.markdown(f"**{proposal.topic}** · propuesta v{run['proposal_version']}")
-        st.caption(run["context"].get("plan_answer", ""))
-        st.write(proposal.diagnostic_summary)
-        st.write(proposal.summary)
-        for item in proposal.weekly_plan:
-            st.markdown(f"- **Semana {item.week}: {item.focus}.** {item.practice}")
-        st.caption("Fuentes: " + ", ".join(proposal.source_ids))
+        proposal_display = st.empty()
         revision_key = f"revision_{run['run_id']}"
         reset_revision_key = f"reset_revision_{run['run_id']}"
         if st.session_state.pop(reset_revision_key, False):
@@ -345,12 +339,13 @@ if learner_id:
                         usage=result.usage,
                         actor=learner_id,
                     )
-                    st.session_state["notice"] = (
+                    st.success(
                         f"Se generó la propuesta v{revised['proposal_version']}. "
                         "Revisala antes de aprobar."
                     )
                     st.session_state[reset_revision_key] = True
-                    st.rerun()
+                    run = store.get_run(run["run_id"])
+                    proposal = run["proposal"]
                 except AgentProtocolError:
                     st.error(
                         "No pude generar una versión compatible con el formato semanal. "
@@ -358,6 +353,15 @@ if learner_id:
                     )
                 except Exception as exc:
                     st.error(f"No se pudo generar la nueva versión: {exc}")
+
+        with proposal_display.container():
+            st.markdown(f"**{proposal.topic}** · propuesta v{run['proposal_version']}")
+            st.caption(run["context"].get("plan_answer", ""))
+            st.write(proposal.diagnostic_summary)
+            st.write(proposal.summary)
+            for item in proposal.weekly_plan:
+                st.markdown(f"- **Semana {item.week}: {item.focus}.** {item.practice}")
+            st.caption("Fuentes: " + ", ".join(proposal.source_ids))
 
         approve_col, reject_col = st.columns(2)
         if approve_col.button("Aprobar y guardar", key=f"approve_{run['run_id']}"):
