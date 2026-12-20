@@ -266,6 +266,50 @@ def test_ui_asks_for_duration_when_revising_pending_proposal(tmp_path, monkeypat
     )
 
 
+def test_ui_approval_callback_refreshes_the_page_without_forced_rerun(
+    tmp_path, monkeypatch
+):
+    database_path = tmp_path / "study.sqlite"
+    monkeypatch.setenv("STUDY_PROGRESS_PATH", str(database_path))
+    store, run_id, _ = _seed_pending_plan(database_path, "Tomas")
+
+    app = AppTest.from_file(str(ROOT / "streamlit_app.py"))
+    app.session_state["learner_id"] = "Tomas"
+    app.run()
+    next(
+        item for item in app.button if item.label == "Aprobar y guardar"
+    ).click().run()
+
+    approved = store.get_run(run_id)
+    assert not app.exception
+    assert approved["status"] == "approved"
+    assert any("Tu plan de estudio aprobado" in item.value for item in app.subheader)
+    assert any("Plan aprobado y guardado" in item.value for item in app.success)
+    assert any("Semana 1: Foco 1" in item.value for item in app.markdown)
+
+
+def test_ui_rejection_callback_refreshes_the_page_without_forced_rerun(
+    tmp_path, monkeypatch
+):
+    database_path = tmp_path / "study.sqlite"
+    monkeypatch.setenv("STUDY_PROGRESS_PATH", str(database_path))
+    store, run_id, _ = _seed_pending_plan(database_path, "Tomas")
+
+    app = AppTest.from_file(str(ROOT / "streamlit_app.py"))
+    app.session_state["learner_id"] = "Tomas"
+    app.run()
+    next(item for item in app.button if item.label == "Rechazar").click().run()
+
+    rejected = store.get_run(run_id)
+    assert not app.exception
+    assert rejected["status"] == "rejected"
+    assert any("Propuesta rechazada" in item.value for item in app.success)
+    assert any(
+        "No hay propuestas pendientes de aprobación." in item.value
+        for item in app.caption
+    )
+
+
 def test_ui_regenerates_two_week_plan_without_replacing_revision_form(tmp_path, monkeypatch):
     database_path = tmp_path / "study.sqlite"
     monkeypatch.setenv("STUDY_PROGRESS_PATH", str(database_path))
