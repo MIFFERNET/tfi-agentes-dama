@@ -74,9 +74,51 @@ def _requests_daily_schedule(value: str) -> bool:
     )
 
 
+def _approve_proposal(
+    run_id: str,
+    expected_version: int,
+    expected_hash: str,
+    actor: str,
+) -> None:
+    try:
+        _store().approve(
+            run_id,
+            expected_version=expected_version,
+            expected_hash=expected_hash,
+            actor=actor,
+        )
+        st.session_state["notice"] = (
+            "Plan aprobado y guardado. Ya podés registrar tu avance."
+        )
+    except RunConflictError as exc:
+        st.session_state["error_notice"] = f"No se pudo aprobar: {exc}"
+
+
+def _reject_proposal(
+    run_id: str,
+    expected_version: int,
+    expected_hash: str,
+    actor: str,
+) -> None:
+    try:
+        _store().reject(
+            run_id,
+            expected_version=expected_version,
+            expected_hash=expected_hash,
+            actor=actor,
+        )
+        st.session_state["notice"] = (
+            "Propuesta rechazada; no se guardó como plan."
+        )
+    except RunConflictError as exc:
+        st.session_state["error_notice"] = f"No se pudo rechazar: {exc}"
+
+
 store = _store()
 if "notice" in st.session_state:
     st.success(st.session_state.pop("notice"))
+if "error_notice" in st.session_state:
+    st.error(st.session_state.pop("error_notice"))
 
 learner_id = st.text_input(
     "Tu nombre o identificador para recuperar tu progreso",
@@ -364,30 +406,28 @@ if learner_id:
             st.caption("Fuentes: " + ", ".join(proposal.source_ids))
 
         approve_col, reject_col = st.columns(2)
-        if approve_col.button("Aprobar y guardar", key=f"approve_{run['run_id']}"):
-            try:
-                store.approve(
-                    run["run_id"],
-                    expected_version=run["proposal_version"],
-                    expected_hash=run["proposal_hash"],
-                    actor=learner_id,
-                )
-                st.session_state["notice"] = "Plan aprobado y guardado. Ya podés registrar tu avance."
-                st.rerun()
-            except RunConflictError as exc:
-                st.error(f"No se pudo aprobar: {exc}")
-        if reject_col.button("Rechazar", key=f"reject_{run['run_id']}"):
-            try:
-                store.reject(
-                    run["run_id"],
-                    expected_version=run["proposal_version"],
-                    expected_hash=run["proposal_hash"],
-                    actor=learner_id,
-                )
-                st.session_state["notice"] = "Propuesta rechazada; no se guardó como plan."
-                st.rerun()
-            except RunConflictError as exc:
-                st.error(f"No se pudo rechazar: {exc}")
+        approve_col.button(
+            "Aprobar y guardar",
+            key=f"approve_{run['run_id']}",
+            on_click=_approve_proposal,
+            args=(
+                run["run_id"],
+                run["proposal_version"],
+                run["proposal_hash"],
+                learner_id,
+            ),
+        )
+        reject_col.button(
+            "Rechazar",
+            key=f"reject_{run['run_id']}",
+            on_click=_reject_proposal,
+            args=(
+                run["run_id"],
+                run["proposal_version"],
+                run["proposal_hash"],
+                learner_id,
+            ),
+        )
         _show_trace(run)
 
     st.subheader("4. Retomar planes y avances")
