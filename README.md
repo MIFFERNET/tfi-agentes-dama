@@ -105,13 +105,14 @@ La aplicación queda disponible en la URL local que informa Streamlit. El archiv
 
 ## 11. Uso
 
-1. Ingresar un identificador de estudiante estable para recuperar el progreso.
-2. Elegir un tema y preparar el diagnóstico.
+1. Ingresar un nombre o identificador estable para recuperar el progreso. Si ya hay un plan aprobado, se muestra al ingresar; los diagnósticos pendientes quedan contraídos para no volver a presentar las preguntas de inmediato.
+2. Indicar las horas semanales disponibles y preparar el diagnóstico del tema habilitado.
 3. Responder las preguntas que propone el agente.
-4. Revisar la propuesta; modificar el objetivo si hace falta y volver a revisarla.
-5. Aprobar para guardarla, o rechazarla. El plan aprobado permite actualizar las semanas completadas en sesiones posteriores.
+4. Revisar la propuesta. Para cambiar su duración, indicar la cantidad de semanas y generar una nueva versión; se puede agregar una instrucción sobre otros ajustes.
+5. Aprobar la versión revisada para guardarla, o rechazarla. El plan aprobado permite actualizar las semanas completadas en sesiones posteriores.
 
 La sección **Trazabilidad del agente** muestra decisiones, tools y resultados persistidos para cada recorrido.
+Si hay varios diagnósticos pendientes del mismo tema, se puede conservar el más reciente; los anteriores se cierran sin borrar su trazabilidad.
 
 ## 12. Evaluación
 

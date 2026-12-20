@@ -257,6 +257,49 @@ class StudyPlanStore:
             ).fetchall()
         return [self.get_run(row["run_id"]) for row in rows]
 
+    def supersede_duplicate_diagnoses(self, learner_id: str) -> int:
+        learner = learner_id.strip()
+        if not learner:
+            return 0
+
+        superseded: list[tuple[str, str, str]] = []
+        with self._connection() as conn:
+            rows = conn.execute(
+                """
+                SELECT run_id, topic FROM study_runs
+                WHERE learner_id=? AND status='awaiting_diagnosis'
+                ORDER BY created_at DESC, run_id DESC
+                """,
+                (learner,),
+            ).fetchall()
+            latest_by_topic: dict[str, str] = {}
+            for row in rows:
+                topic_key = row["topic"].strip().casefold()
+                kept_run_id = latest_by_topic.setdefault(topic_key, row["run_id"])
+                if kept_run_id != row["run_id"]:
+                    superseded.append((row["run_id"], kept_run_id, row["topic"]))
+
+            now = _now()
+            closed_count = 0
+            for run_id, kept_run_id, topic in superseded:
+                result = conn.execute(
+                    """
+                    UPDATE study_runs SET status='rejected', updated_at=?
+                    WHERE run_id=? AND learner_id=? AND status='awaiting_diagnosis'
+                    """,
+                    (now, run_id, learner),
+                )
+                if result.rowcount:
+                    self._event(
+                        conn,
+                        run_id,
+                        "duplicate_diagnosis_superseded",
+                        "system",
+                        {"kept_run_id": kept_run_id, "topic": topic},
+                    )
+                    closed_count += 1
+        return closed_count
+
     def edit_proposal(
         self,
         run_id: str,
@@ -317,6 +360,77 @@ class StudyPlanStore:
                     "proposal_version": new_version,
                     "proposal_hash": new_hash,
                     "changed_fields": sorted(changes),
+                },
+            )
+        return self.get_run(run_id)
+
+    def revise_pending_proposal(
+        self,
+        run_id: str,
+        proposal: StudyPlanProposal,
+        *,
+        expected_version: int,
+        expected_hash: str,
+        plan_answer: str,
+        observations: list[dict[str, Any]],
+        trace: list[dict[str, Any]],
+        usage: list[dict[str, Any]],
+        actor: str,
+    ) -> dict[str, Any]:
+        proposal_data = proposal.model_dump(mode="json")
+        proposal_json = _json(proposal_data)
+        proposal_hash = _hash(proposal_data)
+        with self._connection() as conn:
+            row = conn.execute(
+                "SELECT * FROM study_runs WHERE run_id=?",
+                (run_id,),
+            ).fetchone()
+            if row is None:
+                raise KeyError(f"No existe la ejecución {run_id}")
+            if (
+                row["status"] != "pending_approval"
+                or row["proposal_version"] != expected_version
+                or row["proposal_hash"] != expected_hash
+            ):
+                raise RunConflictError("La propuesta cambió o ya no espera aprobación")
+
+            context = json.loads(row["context_json"])
+            context["plan_answer"] = plan_answer
+            context["observations"] = observations
+            context["trace"] = context.get("trace", []) + trace
+            context["usage"] = context.get("usage", []) + usage
+            new_version = expected_version + 1
+            updated = conn.execute(
+                """
+                UPDATE study_runs
+                SET context_json=?, proposal_json=?, proposal_version=?,
+                    proposal_hash=?, updated_at=?
+                WHERE run_id=? AND status='pending_approval'
+                    AND proposal_version=? AND proposal_hash=?
+                """,
+                (
+                    _json(_sanitize(context)),
+                    proposal_json,
+                    new_version,
+                    proposal_hash,
+                    _now(),
+                    run_id,
+                    expected_version,
+                    expected_hash,
+                ),
+            )
+            if updated.rowcount != 1:
+                raise RunConflictError("La propuesta cambió durante la revisión")
+            self._event(
+                conn,
+                run_id,
+                "proposal_revised",
+                actor,
+                {
+                    "proposal_version": new_version,
+                    "proposal_hash": proposal_hash,
+                    "weeks": proposal.weeks,
+                    "trace": trace,
                 },
             )
         return self.get_run(run_id)
