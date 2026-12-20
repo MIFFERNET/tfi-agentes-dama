@@ -1,17 +1,137 @@
-# Agente Asistente para Preparar Certificaciones (DAMA)
+# Asistente de estudio DAMA
 
-> Nota: La fecha de entrega acordada con el docente es el **lunes 21 de diciembre de 2026**.
+Prototipo de Trabajo Final Integrador para preparar un tema acotado de la certificación DAMA. Fecha de entrega acordada con el docente: **21 de diciembre de 2026**.
 
 ## 1. Nombre del proyecto
+
+**Asistente de estudio DAMA (DAMA Study Coach).**
+
 ## 2. Integrantes
+
+- María Laura Iffernet
+- Lorena Iffernet
+
 ## 3. Problema
+
+Quien estudia para una certificación necesita convertir materiales dispersos en un recorrido de estudio acotado, detectar qué conceptos necesita reforzar y recuperar el avance sin rehacer el diagnóstico en cada sesión.
+
 ## 4. Usuario / destinatario
+
+Personas que preparan contenidos introductorios de DAMA y quieren organizar su estudio con orientación y seguimiento. El prototipo no es un examen oficial ni certifica que alguien esté listo para aprobar.
+
 ## 5. Descripción
+
+El recorrido principal es:
+
+1. La persona indica cuántas horas semanales puede dedicar a Gobernanza de Datos.
+2. El agente decide qué tools necesita; puede recuperar materiales y preguntas de diagnóstico.
+3. La persona responde las preguntas y el agente propone un plan semanal fundamentado en los materiales consultados.
+4. El plan queda pendiente. La persona puede modificar el objetivo, aprobarlo o rechazarlo.
+5. Solo después de aprobarlo se guarda como plan activo. El avance se conserva en SQLite y puede retomarse usando el mismo identificador de estudiante.
+
 ## 6. Arquitectura
+
+El proyecto utiliza un agente único con un ciclo acotado **decidir → actuar → observar**. El modelo propone acciones en JSON; el runtime valida el esquema, restringe la selección a las tools registradas y conserva la traza.
+
+```mermaid
+flowchart TD
+    U[Persona usuaria] --> UI[Interfaz Streamlit]
+    UI --> A[Agente de estudio]
+    S[Skill exam-coach] --> A
+    A -->|decide| R[Runtime: valida decisión y límites]
+    R --> T1[Tool: buscar material]
+    R --> T2[Tool: preguntas diagnósticas]
+    T1 --> KB[Base DAMA local]
+    T2 --> A
+    KB --> A
+    A -->|propuesta versionada| H[Revisión humana: editar, aprobar o rechazar]
+    H -->|aprobar| DB[(SQLite: planes y avance)]
+    H -->|rechazar| E[Event log]
+    R --> E
+    DB --> UI
+    L[Google Gemini API] <--> A
+```
+
+La skill está en `skills/exam-coach/SKILL.md` y se carga para las decisiones del agente. Las tools y sus entradas están validadas con Pydantic. El estado de la ejecución, las propuestas pendientes, las decisiones humanas, los planes aprobados y el avance se guardan en SQLite. El modelo externo se usa para la selección dinámica de tools y la generación de respuestas y planes; la base de conocimiento se mantiene local.
+
 ## 7. Decisiones técnicas
+
+- **Agente único:** el alcance inicial se limita a Gobernanza de Datos; un sistema multiagente no agrega valor demostrado para este flujo.
+- **Modelo:** Gemini mediante `google-genai`, configurable con `GEMINI_MODEL`. Se registra modelo, latencia y tokens de entrada/salida por llamada. Si falta la clave o falla el proveedor, la aplicación muestra el error; no cambia silenciosamente a un modelo simulado.
+- **Tools:** `search_material` recupera secciones por coincidencia léxica de la base local y `get_diagnostic_questions` entrega preguntas para el tema. El agente puede elegirlas dinámicamente y el runtime registra cada decisión/resultado.
+- **RAG:** no se incorpora un vector store. Para esta base pequeña y curada, la búsqueda léxica es suficiente y más sencilla de evaluar; se limita a coincidencia de términos.
+- **Persistencia:** SQLite, con separación entre propuesta pendiente y plan aprobado.
+- **Human-in-the-Loop:** cada propuesta tiene versión y hash. Editar el objetivo crea una versión nueva que requiere aprobación; aprobar una versión obsoleta se rechaza. Rechazar no crea un plan activo.
+- **Evaluación:** tests de tools, ciclo del agente y estados HITL; dataset de casos y evaluación de contrato offline. La evaluación offline usa decisiones de modelo simuladas y no mide la calidad de Gemini en vivo.
+
 ## 8. Instalación
+
+Requisitos: Python 3.10 o posterior.
+
+```bash
+git clone <URL_DEL_REPOSITORIO>
+cd <DIRECTORIO_DEL_REPOSITORIO>
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+cp .env.example .env
+```
+
+En Windows, activar el entorno con `.venv\Scripts\activate`.
+
 ## 9. Configuración
+
+Editar `.env` y completar:
+
+```dotenv
+GEMINI_API_KEY=tu_clave
+GEMINI_MODEL=gemini-2.5-flash
+STUDY_PROGRESS_PATH=data/study_progress.sqlite
+```
+
+No versionar `.env` ni incluir claves, tokens o credenciales reales en el repositorio. La clave es necesaria para el uso en vivo del agente; los tests no hacen llamadas externas.
+
 ## 10. Ejecución
+
+Desde la raíz del repositorio y con el entorno virtual activado:
+
+```bash
+PYTHONPATH=src streamlit run streamlit_app.py
+```
+
+La aplicación queda disponible en la URL local que informa Streamlit. El archivo SQLite se crea en `data/study_progress.sqlite` por defecto.
+
 ## 11. Uso
+
+1. Ingresar un identificador de estudiante estable para recuperar el progreso.
+2. Elegir un tema y preparar el diagnóstico.
+3. Responder las preguntas que propone el agente.
+4. Revisar la propuesta; modificar el objetivo si hace falta y volver a revisarla.
+5. Aprobar para guardarla, o rechazarla. El plan aprobado permite actualizar las semanas completadas en sesiones posteriores.
+
+La sección **Trazabilidad del agente** muestra decisiones, tools y resultados persistidos para cada recorrido.
+
 ## 12. Evaluación
+
+Ejecutar pruebas:
+
+```bash
+PYTHONPATH=src python -m pytest -q
+```
+
+Ejecutar la evaluación offline reproducible:
+
+```bash
+PYTHONPATH=src python evals/run_evals.py
+```
+
+Los casos están en `evals/dataset.jsonl` y los resultados ejecutados en `evals/results.json`. La simulación comprueba el contrato del runtime, la selección esperada de las dos tools, la validación de fuentes, el guardado por aprobación y el registro de trazas. No debe interpretarse como una medición de precisión, latencia o éxito del modelo Gemini real.
+
 ## 13. Limitaciones
+
+- El alcance temático se limita a Gobernanza de Datos; no cubre el resto de DAMA-DMBOK ni otras certificaciones.
+- La búsqueda es léxica y la base incluida es un resumen didáctico propio; no reemplaza DAMA-DMBOK ni los materiales oficiales.
+- El diagnóstico es orientativo. Las respuestas se envían a Gemini al generar el plan y quedan guardadas en SQLite local junto con el estado del recorrido.
+- La aplicación no tiene autenticación multiusuario; el identificador de estudiante no es un mecanismo de seguridad.
+- La persistencia es local al entorno donde se ejecuta. No hay despliegue público, video de demo ni evaluación automatizada en vivo contra Gemini.
+- La calidad del contenido generado requiere revisión humana. La aprobación guarda un plan de estudio, no otorga aprobación académica ni certificación.
