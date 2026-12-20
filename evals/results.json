@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-20T20:36:55.059421+00:00",
+  "generated_at": "2026-12-20T21:49:00.277228+00:00",
   "evaluation_type": "offline runtime-contract simulation with scripted model decisions",
   "does_not_measure": [
     "calidad o exactitud de Gemini en vivo",
@@ -31,7 +31,7 @@
       "tool_calls": 3,
       "tool_errors": 0,
       "source_ids": [
-        "dama_kb.md#gobernanza-de-datos"
+        "dama_kb.md#1-definicion-y-proposito"
       ],
       "approval_and_progress_persisted": true,
       "events": [
@@ -54,7 +54,9 @@
           "tool": "search_material",
           "ok": true,
           "source_ids": [
-            "dama_kb.md#gobernanza-de-datos"
+            "dama_kb.md#1-definicion-y-proposito",
+            "dama_kb.md#3-roles-y-responsabilidades-clave",
+            "dama_kb.md#5-conexion-con-evaluacion-y-diagnostico-uso-en-el-coach"
           ],
           "question_ids": [],
           "error": null
@@ -99,7 +101,9 @@
           "tool": "search_material",
           "ok": true,
           "source_ids": [
-            "dama_kb.md#gobernanza-de-datos"
+            "dama_kb.md#1-definicion-y-proposito",
+            "dama_kb.md#3-roles-y-responsabilidades-clave",
+            "dama_kb.md#5-conexion-con-evaluacion-y-diagnostico-uso-en-el-coach"
           ],
           "question_ids": [],
           "error": null
@@ -128,7 +132,7 @@
       "tool_calls": 3,
       "tool_errors": 0,
       "source_ids": [
-        "dama_kb.md#gobernanza-de-datos"
+        "dama_kb.md#1-definicion-y-proposito"
       ],
       "approval_and_progress_persisted": true,
       "events": [
@@ -151,7 +155,9 @@
           "tool": "search_material",
           "ok": true,
           "source_ids": [
-            "dama_kb.md#gobernanza-de-datos"
+            "dama_kb.md#1-definicion-y-proposito",
+            "dama_kb.md#3-roles-y-responsabilidades-clave",
+            "dama_kb.md#4-actividades-centrales-del-ciclo-de-gobierno"
           ],
           "question_ids": [],
           "error": null
@@ -196,7 +202,9 @@
           "tool": "search_material",
           "ok": true,
           "source_ids": [
-            "dama_kb.md#gobernanza-de-datos"
+            "dama_kb.md#1-definicion-y-proposito",
+            "dama_kb.md#3-roles-y-responsabilidades-clave",
+            "dama_kb.md#4-actividades-centrales-del-ciclo-de-gobierno"
           ],
           "question_ids": [],
           "error": null
@@ -222,8 +230,9 @@
       "tool_calls": 1,
       "tool_errors": 0,
       "source_ids": [
-        "dama_kb.md#gobernanza-de-datos",
-        "dama_kb.md#introduccion"
+        "dama_kb.md#1-definicion-y-proposito",
+        "dama_kb.md#3-roles-y-responsabilidades-clave",
+        "dama_kb.md#5-conexion-con-evaluacion-y-diagnostico-uso-en-el-coach"
       ],
       "approval_and_progress_persisted": null,
       "events": [],
@@ -233,8 +242,9 @@
           "tool": "search_material",
           "ok": true,
           "source_ids": [
-            "dama_kb.md#gobernanza-de-datos",
-            "dama_kb.md#introduccion"
+            "dama_kb.md#1-definicion-y-proposito",
+            "dama_kb.md#3-roles-y-responsabilidades-clave",
+            "dama_kb.md#5-conexion-con-evaluacion-y-diagnostico-uso-en-el-coach"
           ],
           "question_ids": [],
           "error": null
