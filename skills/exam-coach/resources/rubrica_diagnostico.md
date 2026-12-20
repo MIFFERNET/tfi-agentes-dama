@@ -2,9 +2,9 @@
 
 Esta rúbrica es una ayuda formativa del prototipo, no una calificación de DAMA ni un predictor de aprobación en un examen oficial.
 
-- **Inicial:** reconoce términos aislados, pero necesita apoyo para explicar responsabilidades, reglas o consecuencias en un caso.
-- **Intermedio:** explica conceptos principales y puede aplicarlos a un ejemplo sencillo; todavía confunde límites, roles o métricas.
-- **Avanzado:** relaciona conceptos con decisiones y responsabilidades, justifica una aplicación en contexto y reconoce supuestos o límites.
+- **Inicial:** distingue dato de información y reconoce la necesidad de asignar un responsable.
+- **Intermedio:** diferencia Data Owner y Data Steward, y explica linaje y reglas de negocio en un entorno de BI descentralizado.
+- **Avanzado:** diseña controles para certificar KPIs, gestionar excepciones y medir adopción sin frenar la analítica.
 
 Al proponer un nivel:
 

@@ -24,7 +24,7 @@ Personas que preparan contenidos introductorios de DAMA y quieren organizar su e
 El recorrido principal es:
 
 1. La persona indica cuántas horas semanales puede dedicar a Gobernanza de Datos.
-2. El agente decide qué tools necesita; puede recuperar materiales y preguntas de diagnóstico.
+2. Durante el diagnóstico, el agente decide el orden de las tools y recupera materiales y preguntas antes de finalizar. Si intenta terminar antes, el runtime le pide completar lo que falta.
 3. La persona responde las preguntas y el agente propone un plan semanal fundamentado en los materiales consultados.
 4. El plan queda pendiente. La persona puede modificar el objetivo, aprobarlo o rechazarlo.
 5. Solo después de aprobarlo se guarda como plan activo. El avance se conserva en SQLite y puede retomarse usando el mismo identificador de estudiante.
@@ -52,13 +52,13 @@ flowchart TD
     L[Google Gemini API] <--> A
 ```
 
-La skill está en `skills/exam-coach/SKILL.md` y se carga para las decisiones del agente. Las tools y sus entradas están validadas con Pydantic. El estado de la ejecución, las propuestas pendientes, las decisiones humanas, los planes aprobados y el avance se guardan en SQLite. El modelo externo se usa para la selección dinámica de tools y la generación de respuestas y planes; la base de conocimiento se mantiene local.
+La skill está en `skills/exam-coach/SKILL.md` y se carga para las decisiones del agente. Las tools y sus entradas están validadas con Pydantic. El estado de la ejecución, las propuestas pendientes, las decisiones humanas, los planes aprobados y el avance se guardan en SQLite. El modelo externo se usa para la selección dinámica de tools y la generación de respuestas y planes; la base de conocimiento se mantiene en `data/dama_kb.md`, relativo a la raíz del repositorio.
 
 ## 7. Decisiones técnicas
 
 - **Agente único:** el alcance inicial se limita a Gobernanza de Datos; un sistema multiagente no agrega valor demostrado para este flujo.
 - **Modelo:** Gemini mediante `google-genai`, configurable con `GEMINI_MODEL`. Se registra modelo, latencia y tokens de entrada/salida por llamada. Si falta la clave o falla el proveedor, la aplicación muestra el error; no cambia silenciosamente a un modelo simulado.
-- **Tools:** `search_material` recupera secciones por coincidencia léxica de la base local y `get_diagnostic_questions` entrega preguntas para el tema. El agente puede elegirlas dinámicamente y el runtime registra cada decisión/resultado.
+- **Tools:** `search_material` recupera secciones por coincidencia léxica de la base local y `get_diagnostic_questions` entrega preguntas para el tema. El agente puede elegir el orden dinámicamente, pero el runtime requiere ambas antes de aceptar el diagnóstico y registra cada decisión/resultado.
 - **RAG:** no se incorpora un vector store. Para esta base pequeña y curada, la búsqueda léxica es suficiente y más sencilla de evaluar; se limita a coincidencia de términos.
 - **Persistencia:** SQLite, con separación entre propuesta pendiente y plan aprobado.
 - **Human-in-the-Loop:** cada propuesta tiene versión y hash. Editar el objetivo crea una versión nueva que requiere aprobación; aprobar una versión obsoleta se rechaza. Rechazar no crea un plan activo.

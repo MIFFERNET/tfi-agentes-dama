@@ -54,13 +54,18 @@ def _knowledge_sections(path: Path) -> list[dict[str, str]]:
     sections: list[dict[str, str]] = []
     title = "Introducción"
     content: list[str] = []
+    document_title: str | None = None
 
     for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("# ") and not sections and not content:
+            document_title = line[2:].strip()
+            continue
         if line.startswith("## "):
-            if content:
-                sections.append({"title": title, "content": "\n".join(content).strip()})
+            section_content = "\n".join(content).strip()
+            if section_content:
+                sections.append({"title": title, "content": section_content})
             title = line[3:].strip()
-            content = []
+            content = [document_title] if document_title and not sections else []
         else:
             content.append(line)
 

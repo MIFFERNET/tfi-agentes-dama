@@ -1,11 +1,36 @@
-# Base de conocimiento DAMA
+# Base de Conocimiento DAMA-DMBOK — Gobernanza de Datos
 
-Resumen didáctico propio para el prototipo. No reemplaza el material oficial de DAMA ni reproduce capítulos de DAMA-DMBOK.
+## 1. Definición y propósito
 
-## Gobernanza de Datos
+La Gobernanza de Datos es el ejercicio de autoridad, control y toma de decisiones compartida (planificación, supervisión y ejecución) sobre la gestión de los activos de datos. Su objetivo principal es garantizar que los datos se gestionen como un activo estratégico, con reglas claras, trazabilidad y responsabilidad asignada.
 
-La gobernanza de datos define derechos de decisión, responsabilidades y mecanismos de supervisión para que los datos se administren de manera consistente con los objetivos de una organización. Debe conectar políticas con decisiones y responsabilidades concretas, no limitarse a crear un comité.
+## 2. Descentralización y reglas de negocio
 
-Roles habituales incluyen responsables de negocio que responden por el significado y uso de los datos, y personas que facilitan la definición, documentación y seguimiento operativo. Los nombres exactos y la distribución de responsabilidades varían según la organización.
+En entornos de autoservicio (como Excel o tableros de BI descentralizados), distintas áreas pueden crear indicadores con definiciones propias no gobernadas.
 
-Un análisis útil identifica el problema de negocio, quién puede decidir, qué política o estándar aplica, cómo se resolverán excepciones y qué evidencia permitirá revisar el resultado.
+- **Problema:** dos áreas presentan el mismo indicador (por ejemplo, margen o retención) con valores distintos por falta de criterios compartidos.
+- **Mitigación organizacional:**
+  - Separar la exploración libre de los indicadores **certificados** u oficiales.
+  - Apoyarse en definiciones centralizadas (por ejemplo, capas semánticas o catálogos de métricas) y reglas de validación explícitas.
+  - Formalizar excepciones y cambios de reglas mediante flujos de aprobación.
+
+## 3. Roles y responsabilidades clave
+
+- **Data Governance Council / Comité:** define políticas generales, prioridades y resolución de conflictos interáreas.
+- **Data Owner (Dueño del dato):** referente de negocio responsable de aprobar definiciones, reglas de negocio, clasificación y criterios de calidad de su dominio. No actúa solo como bloqueo, sino como garante de consistencia.
+- **Data Steward (Administrador del dato):** ejecuta en el día a día las políticas, documenta metadatos, gestiona incidencias de calidad y coordina linaje.
+- **Custodios / Tecnología (IT / Data Engineering):** implementan controles técnicos, accesos, almacenamiento y pipelines alineados con las políticas.
+
+## 4. Actividades centrales del ciclo de gobierno
+
+1. **Definición de políticas y estándares:** alcances, retención, seguridad, privacidad y nomenclatura.
+2. **Gestión de metadatos y linaje:** origen, transformaciones y consumo de cada atributo o KPI.
+3. **Calidad y reglas de negocio:** criterios de completitud, unicidad, validez y consistencia verificables.
+4. **Gestión de accesos y cumplimiento:** principio de mínimo privilegio, auditoría y revisión periódica.
+5. **Gestión del cambio (HITL / aprobaciones):** control de versiones de reglas y planes antes de aplicarlos en producción.
+
+## 5. Conexión con evaluación y diagnóstico (uso en el coach)
+
+- **Nivel inicial:** distingue dato vs. información y reconoce la necesidad de un responsable.
+- **Nivel intermedio:** diferencia roles (*Data Owner* vs. *Data Steward*), linaje y reglas de negocio en BI descentralizado.
+- **Nivel avanzado:** diseña controles de certificación de KPIs, gestión de excepciones y métricas de adopción sin frenar la analítica.
