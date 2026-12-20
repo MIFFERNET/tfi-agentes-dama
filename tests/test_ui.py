@@ -15,6 +15,65 @@ from dama_coach.tools import get_diagnostic_questions
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def _seed_pending_plan(database_path, learner_id, weeks=4):
+    store = StudyPlanStore(database_path)
+    topic = "Gobernanza de Datos"
+    source_id = "dama_kb.md#1-definicion-y-proposito"
+    questions = [
+        DiagnosticQuestion.model_validate(question)
+        for question in get_diagnostic_questions(topic)["questions"]
+    ]
+    observations = [
+        {
+            "tool": "search_material",
+            "ok": True,
+            "data": {"hits": [{"source_id": source_id}]},
+        },
+        {
+            "tool": "get_diagnostic_questions",
+            "ok": True,
+            "data": {"questions": [question.model_dump() for question in questions]},
+        },
+    ]
+    run_id = store.create_diagnosis(
+        learner_id=learner_id,
+        topic=topic,
+        hours_per_week=3,
+        diagnosis_answer="Respondé estas preguntas para orientar el plan.",
+        questions=questions,
+        source_ids=[source_id],
+        observations=observations,
+        trace=[],
+        usage=[],
+    )
+    proposal = StudyPlanProposal(
+        topic=topic,
+        hours_per_week=3,
+        weeks=weeks,
+        diagnostic_level="inicial",
+        diagnostic_summary="Necesita comenzar por conceptos y ejemplos.",
+        summary="Construir una comprensión inicial de gobernanza de datos.",
+        weekly_plan=[
+            WeeklyStudyItem(
+                week=week,
+                focus=f"Foco {week}",
+                practice=f"Práctica para la semana {week}.",
+            )
+            for week in range(1, weeks + 1)
+        ],
+        source_ids=[source_id],
+    )
+    store.set_pending_proposal(
+        run_id,
+        proposal,
+        diagnostic_answers={"governance-purpose": "No sé."},
+        plan_answer="Plan inicial.",
+        trace=[],
+        usage=[],
+    )
+    return store, run_id, source_id
+
+
 def test_ui_requests_name_and_hours_and_cleans_duplicate_diagnoses(tmp_path, monkeypatch):
     database_path = tmp_path / "study.sqlite"
     monkeypatch.setenv("STUDY_PROGRESS_PATH", str(database_path))
@@ -310,3 +369,93 @@ def test_ui_regenerates_and_saves_exact_requested_duration(tmp_path, monkeypatch
     assert updated["proposal_version"] == 2
     assert updated["proposal"].weeks == 3
     assert len(updated["proposal"].weekly_plan) == 3
+
+
+def test_ui_declines_daily_schedule_without_changing_proposal(tmp_path, monkeypatch):
+    database_path = tmp_path / "study.sqlite"
+    monkeypatch.setenv("STUDY_PROGRESS_PATH", str(database_path))
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    store, run_id, _ = _seed_pending_plan(database_path, "Tomas")
+
+    def unexpected_model_call(self, prompt, *, system_instruction):
+        raise AssertionError("Daily requests should be rejected before calling the model")
+
+    monkeypatch.setattr(GeminiClient, "generate_json", unexpected_model_call)
+    app = AppTest.from_file(str(ROOT / "streamlit_app.py"))
+    app.session_state["learner_id"] = "Tomas"
+    app.run()
+    next(
+        item for item in app.text_area if item.label == "¿Qué más querés ajustar?"
+    ).set_value("Armame el plan día por día")
+    next(
+        item
+        for item in app.form_submit_button
+        if item.label == "Generar nueva versión para revisar"
+    ).click().run()
+
+    current = store.get_run(run_id)
+    assert not app.exception
+    assert any("no día por día" in item.value for item in app.info)
+    assert current["proposal_version"] == 1
+    assert current["proposal"].weeks == 4
+    assert not app.error
+
+
+def test_ui_shows_friendly_message_for_invalid_agent_plan_schema(tmp_path, monkeypatch):
+    database_path = tmp_path / "study.sqlite"
+    monkeypatch.setenv("STUDY_PROGRESS_PATH", str(database_path))
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    store, run_id, source_id = _seed_pending_plan(database_path, "Tomas")
+
+    def return_daily_schema(self, prompt, *, system_instruction):
+        return json.dumps({
+            "action": "final",
+            "result_kind": "plan",
+            "final_answer": "Plan detallado.",
+            "plan": {
+                "topic": "Gobernanza de Datos",
+                "hours_per_week": 3,
+                "weeks": 3,
+                "diagnostic_level": "inicial",
+                "diagnostic_summary": "Necesita comenzar por conceptos y ejemplos.",
+                "summary": "Construir una comprensión inicial de gobernanza de datos.",
+                "weekly_plan": [
+                    {
+                        "week": week,
+                        "focus": f"Foco {week}",
+                        "daily_schedule": {"dia_1": "Actividad diaria"},
+                    }
+                    for week in range(1, 4)
+                ],
+                "source_ids": [source_id],
+            },
+        })
+
+    monkeypatch.setattr(GeminiClient, "generate_json", return_daily_schema)
+    app = AppTest.from_file(str(ROOT / "streamlit_app.py"))
+    app.session_state["learner_id"] = "Tomas"
+    app.run()
+    next(
+        item
+        for item in app.number_input
+        if item.label == "¿En cuántas semanas querés completar el plan?"
+    ).set_value(3)
+    next(
+        item for item in app.text_area if item.label == "¿Qué más querés ajustar?"
+    ).set_value("Priorizá los conceptos fundamentales")
+    next(
+        item
+        for item in app.form_submit_button
+        if item.label == "Generar nueva versión para revisar"
+    ).click().run()
+
+    current = store.get_run(run_id)
+    assert not app.exception
+    assert any(
+        "No pude generar una versión compatible con el formato semanal"
+        in item.value
+        for item in app.error
+    )
+    assert not any("validation errors" in item.value for item in app.error)
+    assert current["proposal_version"] == 1
+    assert current["proposal"].weeks == 4

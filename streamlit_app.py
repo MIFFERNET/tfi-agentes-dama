@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import os
+import re
+import unicodedata
 from pathlib import Path
 
 import streamlit as st
 from dotenv import load_dotenv
 
-from dama_coach.agent import run_agent
+from dama_coach.agent import AgentProtocolError, run_agent
 from dama_coach.gemini_client import GeminiClient
 from dama_coach.memory import RunConflictError, StudyPlanStore
 from dama_coach.schemas import StudyPlanProposal
@@ -40,6 +42,36 @@ def _show_trace(run: dict) -> None:
 
 def _model() -> GeminiClient:
     return GeminiClient()
+
+
+def _requests_daily_schedule(value: str) -> bool:
+    normalized = unicodedata.normalize("NFKD", value.casefold())
+    normalized = "".join(
+        char for char in normalized if not unicodedata.combining(char)
+    )
+    words = re.findall(r"\w+", normalized)
+    normalized_words = " ".join(words)
+    tokens = set(words)
+    daily_terms = {
+        "diario",
+        "diaria",
+        "diarios",
+        "diarias",
+        "diariamente",
+        "daily",
+    }
+    daily_phrases = {
+        "dia por dia",
+        "dia a dia",
+        "por dia",
+        "cada dia",
+        "day by day",
+        "day to day",
+        "every day",
+    }
+    return bool(tokens & daily_terms) or any(
+        phrase in normalized_words for phrase in daily_phrases
+    )
 
 
 store = _store()
@@ -255,7 +287,13 @@ if learner_id:
             )
             revise_plan = st.form_submit_button("Generar nueva versión para revisar")
         if revise_plan:
-            if len(edited_summary.strip()) < 10:
+            if _requests_daily_schedule(revision_request):
+                st.info(
+                    "Por ahora puedo organizar el plan por semanas, no día por día. "
+                    "No generé una nueva versión; la propuesta actual sigue intacta. "
+                    "Podés pedirme cambios de duración, objetivo o prioridades semanales."
+                )
+            elif len(edited_summary.strip()) < 10:
                 st.error("El objetivo del plan debe tener al menos 10 caracteres.")
             elif (
                 requested_weeks == proposal.weeks
@@ -308,6 +346,11 @@ if learner_id:
                         "Revisala antes de aprobar."
                     )
                     st.rerun()
+                except AgentProtocolError:
+                    st.error(
+                        "No pude generar una versión compatible con el formato semanal. "
+                        "La propuesta actual sigue guardada; probá con un pedido semanal."
+                    )
                 except Exception as exc:
                     st.error(f"No se pudo generar la nueva versión: {exc}")
 
