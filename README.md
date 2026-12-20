@@ -133,6 +133,7 @@ Los casos están en `evals/dataset.jsonl` y los resultados ejecutados en `evals/
 ## 13. Limitaciones
 
 - El alcance temático se limita a Gobernanza de Datos; no cubre el resto de DAMA-DMBOK ni otras certificaciones.
+- La planificación se organiza por semanas; no genera cronogramas detallados día por día.
 - La búsqueda es léxica y la base incluida es un resumen didáctico propio; no reemplaza DAMA-DMBOK ni los materiales oficiales.
 - El diagnóstico es orientativo. Las respuestas se envían a Gemini al generar el plan y quedan guardadas en SQLite local junto con el estado del recorrido.
 - La aplicación no tiene autenticación multiusuario; el identificador de estudiante no es un mecanismo de seguridad.
