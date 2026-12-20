@@ -103,7 +103,7 @@ def test_ui_requests_name_and_hours_and_cleans_duplicate_diagnoses(tmp_path, mon
     assert not app.exception
     assert any("nombre o identificador" in item.label for item in app.text_input)
     assert any("horas semanales" in item.label for item in app.slider)
-    assert any(
+    assert not any(
         "Esta base local tiene un diagnóstico pendiente" in item.value
         for item in app.warning
     )
@@ -308,6 +308,37 @@ def test_ui_rejection_callback_refreshes_the_page_without_forced_rerun(
         "No hay propuestas pendientes de aprobación." in item.value
         for item in app.caption
     )
+
+
+def test_ui_progress_callback_saves_and_refreshes_without_forced_rerun(
+    tmp_path, monkeypatch
+):
+    database_path = tmp_path / "study.sqlite"
+    monkeypatch.setenv("STUDY_PROGRESS_PATH", str(database_path))
+    store, run_id, _ = _seed_pending_plan(database_path, "Tomas")
+    pending = store.get_run(run_id)
+    store.approve(
+        run_id,
+        expected_version=pending["proposal_version"],
+        expected_hash=pending["proposal_hash"],
+        actor="Tomas",
+    )
+
+    app = AppTest.from_file(str(ROOT / "streamlit_app.py"))
+    app.session_state["learner_id"] = "Tomas"
+    app.run()
+    next(
+        item for item in app.number_input if item.label == "Semanas completadas"
+    ).set_value(2)
+    next(
+        item for item in app.form_submit_button if item.label == "Guardar avance"
+    ).click().run()
+
+    updated = store.get_run(run_id)
+    assert not app.exception
+    assert updated["completed_weeks"] == 2
+    assert any("Avance guardado" in item.value for item in app.success)
+    assert any("2/4 semanas completadas" in item.value for item in app.markdown)
 
 
 def test_ui_regenerates_two_week_plan_without_replacing_revision_form(tmp_path, monkeypatch):
