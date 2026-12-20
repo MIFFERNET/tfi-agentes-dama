@@ -114,18 +114,6 @@ def _reject_proposal(
         st.session_state["error_notice"] = f"No se pudo rechazar: {exc}"
 
 
-def _save_progress(run_id: str, weeks_key: str, actor: str) -> None:
-    try:
-        _store().update_progress(
-            run_id,
-            completed_weeks=int(st.session_state[weeks_key]),
-            actor=actor,
-        )
-        st.session_state["notice"] = "Avance guardado para la próxima sesión."
-    except (ValueError, RunConflictError) as exc:
-        st.session_state["error_notice"] = f"No se pudo guardar el avance: {exc}"
-
-
 store = _store()
 if "notice" in st.session_state:
     st.success(st.session_state.pop("notice"))
@@ -441,9 +429,9 @@ if learner_id:
         st.caption("Todavía no hay datos de avance para este identificador.")
     for run in approved_runs:
         proposal = run["proposal"]
-        st.markdown(f"**{proposal.topic}** · {run['completed_weeks']}/{proposal.weeks} semanas completadas")
+        progress_display = st.empty()
         with st.form(f"progress_{run['run_id']}"):
-            st.number_input(
+            completed = st.number_input(
                 "Semanas completadas",
                 min_value=0,
                 max_value=proposal.weeks,
@@ -451,13 +439,20 @@ if learner_id:
                 step=1,
                 key=f"completed_{run['run_id']}",
             )
-            st.form_submit_button(
-                "Guardar avance",
-                on_click=_save_progress,
-                args=(
+            save_progress = st.form_submit_button("Guardar avance")
+        if save_progress:
+            try:
+                run = store.update_progress(
                     run["run_id"],
-                    f"completed_{run['run_id']}",
-                    learner_id,
-                ),
+                    completed_weeks=int(completed),
+                    actor=learner_id,
+                )
+                st.success("Avance guardado para la próxima sesión.")
+            except (ValueError, RunConflictError) as exc:
+                st.error(f"No se pudo guardar el avance: {exc}")
+        with progress_display.container():
+            st.markdown(
+                f"**{proposal.topic}** · "
+                f"{run['completed_weeks']}/{proposal.weeks} semanas completadas"
             )
         _show_trace(run)

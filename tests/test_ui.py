@@ -310,7 +310,7 @@ def test_ui_rejection_callback_refreshes_the_page_without_forced_rerun(
     )
 
 
-def test_ui_progress_callback_saves_and_refreshes_without_forced_rerun(
+def test_ui_progress_form_saves_and_refreshes_without_forced_rerun(
     tmp_path, monkeypatch
 ):
     database_path = tmp_path / "study.sqlite"
