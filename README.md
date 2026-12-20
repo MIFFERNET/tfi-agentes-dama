@@ -79,6 +79,8 @@ cp .env.example .env
 
 En Windows, activar el entorno con `.venv\Scripts\activate`.
 
+El agente es autónomo en este repositorio: el código está en `src/`, el conocimiento en `data/` y las dependencias se instalan en `.venv`. `mi-proyecto` es solo material de referencia y no es una dependencia de ejecución.
+
 ## 9. Configuración
 
 Editar `.env` y completar:

@@ -129,6 +129,23 @@ def test_agent_selects_tools_and_validates_retrieved_evidence():
     assert plan.proposal.source_ids == expected_source_ids
 
 
+def test_agent_accepts_tool_decision_wrapped_in_tool_key():
+    topic = "Gobernanza de Datos"
+    decisions = _diagnosis_decisions(topic)
+    decisions[0] = {"tool": decisions[0]}
+
+    result = run_agent(
+        f"Diagnosticar {topic}",
+        ScriptedModel(decisions),
+        stage="diagnosis",
+        kb_path=KB_PATH,
+        skill_path=SKILL_PATH,
+    )
+
+    assert result.questions
+    assert result.trace[0]["decision"]["tool_name"] == "search_material"
+
+
 def test_diagnosis_recovers_when_agent_finalizes_before_searching():
     topic = "Gobernanza de Datos"
     questions = get_diagnostic_questions(topic)["questions"]
