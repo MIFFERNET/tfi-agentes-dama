@@ -102,6 +102,7 @@ def run_agent(
     diagnostic_answers: dict[str, str] | None = None,
     expected_topic: str | None = None,
     expected_hours_per_week: int | None = None,
+    expected_weeks: int | None = None,
     kb_path: Path = DEFAULT_KB_PATH,
     skill_path: Path = DEFAULT_SKILL_PATH,
     max_steps: int = 5,
@@ -111,6 +112,8 @@ def run_agent(
         raise ValueError("La solicitud no puede estar vacía")
     if max_steps < 1 or max_tool_calls < 0:
         raise ValueError("Los límites de ejecución deben ser positivos")
+    if expected_weeks is not None and not 1 <= expected_weeks <= 12:
+        raise ValueError("La cantidad de semanas debe estar entre 1 y 12")
 
     skill = _read_skill(skill_path)
     observations = list(prior_observations or [])
@@ -125,6 +128,7 @@ def run_agent(
             "user_request": user_request,
             "expected_topic": expected_topic,
             "expected_hours_per_week": expected_hours_per_week,
+            "expected_weeks": expected_weeks,
             "diagnostic_answers": diagnostic_answers or {},
             "observations": observations,
             "allowed_tools": TOOL_DESCRIPTIONS,
@@ -133,7 +137,8 @@ def run_agent(
                 "en el orden que prefieras; antes de finalizar, recuperá al menos una "
                 "fuente y preguntas, y copiá las preguntas exactamente como las devolvió "
                 "la tool. Durante plan, finalizá con result_kind='plan' y un plan DAMA "
-                "fundamentado en fuentes recuperadas."
+                "fundamentado en fuentes recuperadas. Si expected_weeks está informado, "
+                "el plan debe tener exactamente esa cantidad de semanas."
             ),
             "skill": skill,
             "decision_format": {
@@ -291,6 +296,8 @@ def run_agent(
             and decision.plan.hours_per_week != expected_hours_per_week
         ):
             raise AgentProtocolError("El plan cambió las horas semanales indicadas")
+        if expected_weeks is not None and decision.plan.weeks != expected_weeks:
+            raise AgentProtocolError("El plan cambió la cantidad de semanas solicitada")
         known_sources = _source_ids(observations)
         if not known_sources or not set(decision.plan.source_ids).issubset(known_sources):
             raise AgentProtocolError("El plan debe citar fuentes obtenidas por search_material")

@@ -10,6 +10,7 @@ description: Acompañamiento pedagógico para diagnosticar y preparar Gobernanza
 3. Seleccionar preguntas con `get_diagnostic_questions` para el tema y reproducir su texto exactamente. No inventar preguntas ni presentar respuestas como calificadas oficialmente.
 4. Después de recibir las respuestas, describir brevemente qué conceptos parecen sólidos y cuáles conviene practicar. Si la evidencia no alcanza, marcar el nivel como tentativo.
 5. Proponer un plan pequeño y realista, con actividades semanales prácticas, ajustado a las horas disponibles.
+   Si la persona solicita revisar la duración, distribuir el plan en exactamente la cantidad de semanas indicada y mantener una actividad por semana.
 6. Separar hechos recuperados, inferencias pedagógicas y recomendaciones. No afirmar que la persona está certificada o lista para aprobar un examen oficial.
 7. El plan es una propuesta: esperar aprobación humana antes de guardarlo como plan de estudio. Si la persona lo edita, la nueva versión necesita una aprobación nueva.
 

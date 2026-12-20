@@ -257,6 +257,111 @@ def test_agent_rejects_plan_that_changes_requested_hours():
         )
 
 
+def test_agent_enforces_requested_plan_duration():
+    topic = "Gobernanza de Datos"
+    prior_observations = [
+        {
+            "tool": "search_material",
+            "ok": True,
+            "data": search_material(topic, kb_path=KB_PATH),
+        },
+        {
+            "tool": "get_diagnostic_questions",
+            "ok": True,
+            "data": get_diagnostic_questions(topic),
+        },
+    ]
+    decisions = _plan_decisions(topic)
+    decisions[-1]["plan"]["weeks"] = 3
+    decisions[-1]["plan"]["weekly_plan"].append({
+        "week": 3,
+        "focus": "Seguimiento",
+        "practice": "Definir cómo medir la adopción de la política.",
+    })
+    revised = run_agent(
+        "Revisar el plan para que dure exactamente 3 semanas.",
+        ScriptedModel(decisions),
+        stage="plan",
+        prior_observations=prior_observations,
+        diagnostic_answers={"governance-purpose": "Alinear decisiones."},
+        expected_topic=topic,
+        expected_hours_per_week=3,
+        expected_weeks=3,
+        kb_path=KB_PATH,
+        skill_path=SKILL_PATH,
+    )
+    assert revised.proposal is not None
+    assert revised.proposal.weeks == 3
+    assert len(revised.proposal.weekly_plan) == 3
+
+    with pytest.raises(AgentProtocolError, match="semanas solicitada"):
+        run_agent(
+            "Revisar el plan para que dure exactamente 3 semanas.",
+            ScriptedModel(_plan_decisions(topic)),
+            stage="plan",
+            prior_observations=prior_observations,
+            diagnostic_answers={"governance-purpose": "Alinear decisiones."},
+            expected_topic=topic,
+            expected_hours_per_week=3,
+            expected_weeks=3,
+            kb_path=KB_PATH,
+            skill_path=SKILL_PATH,
+        )
+
+
+def test_store_keeps_newest_pending_diagnosis_per_topic(tmp_path):
+    store = StudyPlanStore(tmp_path / "study.sqlite")
+    question = DiagnosticQuestion(
+        id="governance-purpose",
+        text="¿Qué problema de negocio debería resolver una iniciativa de gobernanza de datos?",
+    )
+
+    def create_run(topic):
+        return store.create_diagnosis(
+            learner_id="alumna-duplicada",
+            topic=topic,
+            hours_per_week=3,
+            diagnosis_answer="Respondé estas preguntas para orientar el plan.",
+            questions=[question],
+            source_ids=[GOVERNANCE_SOURCE_ID],
+            observations=[],
+            trace=[],
+            usage=[],
+        )
+
+    older_run = create_run("Gobernanza de Datos")
+    newer_run = create_run("Gobernanza de Datos")
+    other_topic_run = create_run("Calidad de Datos")
+    duplicate_runs = [
+        store.get_run(older_run),
+        store.get_run(newer_run),
+    ]
+    expected_kept = max(
+        duplicate_runs,
+        key=lambda run: (run["created_at"], run["run_id"]),
+    )
+    expected_closed = older_run if expected_kept["run_id"] == newer_run else newer_run
+
+    assert store.supersede_duplicate_diagnoses("alumna-duplicada") == 1
+
+    pending = store.list_runs(
+        "alumna-duplicada",
+        statuses=("awaiting_diagnosis",),
+    )
+    closed = store.get_run(expected_closed)
+    closed_events = store.get_events(expected_closed)
+
+    assert {run["run_id"] for run in pending} == {
+        expected_kept["run_id"],
+        other_topic_run,
+    }
+    assert closed["status"] == "rejected"
+    assert closed["context"]["questions"] == [question.model_dump()]
+    assert closed_events[-1]["event_type"] == "duplicate_diagnosis_superseded"
+    assert closed_events[-1]["payload"]["kept_run_id"] == expected_kept["run_id"]
+    assert store.supersede_duplicate_diagnoses("alumna-duplicada") == 0
+
+
 def test_hitl_edit_requires_new_approval_and_persists_progress(tmp_path):
     store = StudyPlanStore(tmp_path / "study.sqlite")
     diagnosis = run_agent(
@@ -341,6 +446,87 @@ def test_hitl_edit_requires_new_approval_and_persists_progress(tmp_path):
         "proposal_edited",
         "human_approved",
         "progress_updated",
+    ]
+
+
+def test_revised_proposal_persists_new_duration_and_trace(tmp_path):
+    store = StudyPlanStore(tmp_path / "study.sqlite")
+    question = DiagnosticQuestion(
+        id="governance-purpose",
+        text="¿Qué problema de negocio debería resolver una iniciativa de gobernanza de datos?",
+    )
+    run_id = store.create_diagnosis(
+        learner_id="alumna-revision",
+        topic="Gobernanza de Datos",
+        hours_per_week=3,
+        diagnosis_answer="Respondé estas preguntas para orientar el plan.",
+        questions=[question],
+        source_ids=[GOVERNANCE_SOURCE_ID],
+        observations=[],
+        trace=[],
+        usage=[],
+    )
+    original = StudyPlanProposal(
+        topic="Gobernanza de Datos",
+        hours_per_week=3,
+        weeks=2,
+        diagnostic_level="inicial",
+        diagnostic_summary="Necesita comenzar por conceptos y ejemplos.",
+        summary="Construir una comprensión inicial de gobernanza de datos.",
+        weekly_plan=[
+            WeeklyStudyItem(week=1, focus="Conceptos", practice="Definir un caso."),
+            WeeklyStudyItem(week=2, focus="Roles", practice="Asignar responsables."),
+        ],
+        source_ids=[GOVERNANCE_SOURCE_ID],
+    )
+    pending = store.set_pending_proposal(
+        run_id,
+        original,
+        diagnostic_answers={"governance-purpose": "No sé."},
+        plan_answer="Plan inicial.",
+        trace=[{"event": "initial_plan"}],
+        usage=[{"model": "test-model"}],
+    )
+    revised = StudyPlanProposal(
+        topic="Gobernanza de Datos",
+        hours_per_week=3,
+        weeks=3,
+        diagnostic_level="inicial",
+        diagnostic_summary="Necesita comenzar por conceptos y ejemplos.",
+        summary="Construir una comprensión inicial de gobernanza de datos.",
+        weekly_plan=[
+            WeeklyStudyItem(week=1, focus="Conceptos", practice="Definir un caso."),
+            WeeklyStudyItem(week=2, focus="Roles", practice="Asignar responsables."),
+            WeeklyStudyItem(week=3, focus="Políticas", practice="Proponer una política."),
+        ],
+        source_ids=[GOVERNANCE_SOURCE_ID],
+    )
+
+    updated = store.revise_pending_proposal(
+        run_id,
+        revised,
+        expected_version=pending["proposal_version"],
+        expected_hash=pending["proposal_hash"],
+        plan_answer="Plan revisado para tres semanas.",
+        observations=[{"tool": "search_material", "ok": True, "data": {"hits": []}}],
+        trace=[{"event": "revised_plan"}],
+        usage=[{"model": "test-model"}],
+        actor="alumna-revision",
+    )
+
+    assert updated["status"] == "pending_approval"
+    assert updated["proposal_version"] == 2
+    assert updated["proposal"].weeks == 3
+    assert len(updated["proposal"].weekly_plan) == 3
+    assert updated["context"]["plan_answer"] == "Plan revisado para tres semanas."
+    assert [entry["event"] for entry in updated["context"]["trace"]] == [
+        "initial_plan",
+        "revised_plan",
+    ]
+    assert [event["event_type"] for event in store.get_events(run_id)] == [
+        "diagnosis_questions_prepared",
+        "approval_requested",
+        "proposal_revised",
     ]
 
 
