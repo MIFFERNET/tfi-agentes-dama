@@ -1,0 +1,245 @@
+{
+  "generated_at": "2026-12-20T20:36:55.059421+00:00",
+  "evaluation_type": "offline runtime-contract simulation with scripted model decisions",
+  "does_not_measure": [
+    "calidad o exactitud de Gemini en vivo",
+    "preparación real del estudiante para un examen oficial",
+    "latencia o costo de un proveedor externo"
+  ],
+  "metrics": {
+    "cases": 3,
+    "task_success": 3,
+    "task_success_rate": 1.0,
+    "expected_tool_selection_rate": 1.0,
+    "tool_calls": 7,
+    "tool_errors": 0,
+    "tool_success_rate": 1.0
+  },
+  "cases": [
+    {
+      "id": "dama-governance-01",
+      "task_success": true,
+      "expected_tools": [
+        "search_material",
+        "get_diagnostic_questions"
+      ],
+      "selected_tools": [
+        "search_material",
+        "get_diagnostic_questions",
+        "search_material"
+      ],
+      "tool_calls": 3,
+      "tool_errors": 0,
+      "source_ids": [
+        "dama_kb.md#gobernanza-de-datos"
+      ],
+      "approval_and_progress_persisted": true,
+      "events": [
+        "diagnosis_questions_prepared",
+        "approval_requested",
+        "human_approved",
+        "progress_updated"
+      ],
+      "trace": [
+        {
+          "step": 1,
+          "event": "decision",
+          "action": "tool",
+          "tool_name": "search_material",
+          "result_kind": null
+        },
+        {
+          "step": 1,
+          "event": "observation",
+          "tool": "search_material",
+          "ok": true,
+          "source_ids": [
+            "dama_kb.md#gobernanza-de-datos"
+          ],
+          "question_ids": [],
+          "error": null
+        },
+        {
+          "step": 2,
+          "event": "decision",
+          "action": "tool",
+          "tool_name": "get_diagnostic_questions",
+          "result_kind": null
+        },
+        {
+          "step": 2,
+          "event": "observation",
+          "tool": "get_diagnostic_questions",
+          "ok": true,
+          "source_ids": [],
+          "question_ids": [
+            "governance-purpose",
+            "governance-roles",
+            "governance-policy"
+          ],
+          "error": null
+        },
+        {
+          "step": 3,
+          "event": "decision",
+          "action": "final",
+          "tool_name": null,
+          "result_kind": "diagnosis"
+        },
+        {
+          "step": 1,
+          "event": "decision",
+          "action": "tool",
+          "tool_name": "search_material",
+          "result_kind": null
+        },
+        {
+          "step": 1,
+          "event": "observation",
+          "tool": "search_material",
+          "ok": true,
+          "source_ids": [
+            "dama_kb.md#gobernanza-de-datos"
+          ],
+          "question_ids": [],
+          "error": null
+        },
+        {
+          "step": 2,
+          "event": "decision",
+          "action": "final",
+          "tool_name": null,
+          "result_kind": "plan"
+        }
+      ]
+    },
+    {
+      "id": "dama-governance-policy-01",
+      "task_success": true,
+      "expected_tools": [
+        "search_material",
+        "get_diagnostic_questions"
+      ],
+      "selected_tools": [
+        "search_material",
+        "get_diagnostic_questions",
+        "search_material"
+      ],
+      "tool_calls": 3,
+      "tool_errors": 0,
+      "source_ids": [
+        "dama_kb.md#gobernanza-de-datos"
+      ],
+      "approval_and_progress_persisted": true,
+      "events": [
+        "diagnosis_questions_prepared",
+        "approval_requested",
+        "human_approved",
+        "progress_updated"
+      ],
+      "trace": [
+        {
+          "step": 1,
+          "event": "decision",
+          "action": "tool",
+          "tool_name": "search_material",
+          "result_kind": null
+        },
+        {
+          "step": 1,
+          "event": "observation",
+          "tool": "search_material",
+          "ok": true,
+          "source_ids": [
+            "dama_kb.md#gobernanza-de-datos"
+          ],
+          "question_ids": [],
+          "error": null
+        },
+        {
+          "step": 2,
+          "event": "decision",
+          "action": "tool",
+          "tool_name": "get_diagnostic_questions",
+          "result_kind": null
+        },
+        {
+          "step": 2,
+          "event": "observation",
+          "tool": "get_diagnostic_questions",
+          "ok": true,
+          "source_ids": [],
+          "question_ids": [
+            "governance-purpose",
+            "governance-roles",
+            "governance-policy"
+          ],
+          "error": null
+        },
+        {
+          "step": 3,
+          "event": "decision",
+          "action": "final",
+          "tool_name": null,
+          "result_kind": "diagnosis"
+        },
+        {
+          "step": 1,
+          "event": "decision",
+          "action": "tool",
+          "tool_name": "search_material",
+          "result_kind": null
+        },
+        {
+          "step": 1,
+          "event": "observation",
+          "tool": "search_material",
+          "ok": true,
+          "source_ids": [
+            "dama_kb.md#gobernanza-de-datos"
+          ],
+          "question_ids": [],
+          "error": null
+        },
+        {
+          "step": 2,
+          "event": "decision",
+          "action": "final",
+          "tool_name": null,
+          "result_kind": "plan"
+        }
+      ]
+    },
+    {
+      "id": "dama-governance-search-01",
+      "task_success": true,
+      "expected_tools": [
+        "search_material"
+      ],
+      "selected_tools": [
+        "search_material"
+      ],
+      "tool_calls": 1,
+      "tool_errors": 0,
+      "source_ids": [
+        "dama_kb.md#gobernanza-de-datos",
+        "dama_kb.md#introduccion"
+      ],
+      "approval_and_progress_persisted": null,
+      "events": [],
+      "trace": [
+        {
+          "event": "observation",
+          "tool": "search_material",
+          "ok": true,
+          "source_ids": [
+            "dama_kb.md#gobernanza-de-datos",
+            "dama_kb.md#introduccion"
+          ],
+          "question_ids": [],
+          "error": null
+        }
+      ]
+    }
+  ]
+}

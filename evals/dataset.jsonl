@@ -1,1 +1,3 @@
-{"id": "q1", "query": "¿Qué es Data Governance en DAMA?", "expected_tool": "search_material"}
+{"id":"dama-governance-01","topic":"Gobernanza de Datos","hours_per_week":3,"answers":{"governance-purpose":"Alinear las decisiones de datos con necesidades de negocio.","governance-roles":"El owner responde por la decisión; el steward coordina la definición y seguimiento."},"expected_tools":["search_material","get_diagnostic_questions"]}
+{"id":"dama-governance-policy-01","topic":"Gobernanza de Datos","hours_per_week":2,"query":"gobernanza políticas decisiones","answers":{"governance-policy":"Definir quién decide y cómo revisar excepciones."},"expected_tools":["search_material","get_diagnostic_questions"]}
+{"id":"dama-governance-search-01","topic":"Gobernanza de Datos","hours_per_week":2,"query":"¿Qué es Data Governance en DAMA?","expected_tool":"search_material"}

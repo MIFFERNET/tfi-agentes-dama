@@ -6,3 +6,6 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 data/study_progress.json
+data/study_progress.sqlite
+data/study_progress.sqlite-shm
+data/study_progress.sqlite-wal
