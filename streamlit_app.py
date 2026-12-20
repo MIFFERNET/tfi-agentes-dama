@@ -266,24 +266,28 @@ if learner_id:
         for item in proposal.weekly_plan:
             st.markdown(f"- **Semana {item.week}: {item.focus}.** {item.practice}")
         st.caption("Fuentes: " + ", ".join(proposal.source_ids))
-        with st.form(f"revise_{run['run_id']}_{run['proposal_version']}"):
+        revision_key = f"revision_{run['run_id']}"
+        reset_revision_key = f"reset_revision_{run['run_id']}"
+        if st.session_state.pop(reset_revision_key, False):
+            st.session_state[revision_key] = ""
+        with st.form(f"revise_{run['run_id']}"):
             requested_weeks = st.number_input(
                 "¿En cuántas semanas querés completar el plan?",
                 min_value=1,
                 max_value=12,
                 value=proposal.weeks,
                 step=1,
-                key=f"weeks_{run['run_id']}_{run['proposal_version']}",
+                key=f"weeks_{run['run_id']}",
             )
             edited_summary = st.text_area(
                 "Objetivo del plan (no indiques acá la duración)",
                 value=proposal.summary,
-                key=f"summary_{run['run_id']}_{run['proposal_version']}",
+                key=f"summary_{run['run_id']}",
             )
             revision_request = st.text_area(
                 "¿Qué más querés ajustar?",
                 placeholder="Por ejemplo: tengo solo 3 semanas y quiero priorizar roles y políticas.",
-                key=f"revision_{run['run_id']}_{run['proposal_version']}",
+                key=revision_key,
             )
             revise_plan = st.form_submit_button("Generar nueva versión para revisar")
         if revise_plan:
@@ -345,6 +349,7 @@ if learner_id:
                         f"Se generó la propuesta v{revised['proposal_version']}. "
                         "Revisala antes de aprobar."
                     )
+                    st.session_state[reset_revision_key] = True
                     st.rerun()
                 except AgentProtocolError:
                     st.error(
