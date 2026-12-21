@@ -115,7 +115,7 @@ La aplicación queda disponible en la URL local que informa Streamlit. El archiv
 Ejemplo reproducible: iniciar con 3 horas semanales; explicar que la gobernanza alinea decisiones y responsabilidades; diferenciar que el Data Owner aprueba definiciones y reglas, mientras el Data Steward mantiene metadatos y calidad; y proponer un flujo para aprobar cambios de reglas de negocio. Revisar el diagnóstico y el plan semanal, aprobarlo y registrar una semana completada.
 
 La sección **Trazabilidad del agente** muestra decisiones, tools y resultados persistidos para cada recorrido.
-Si hay varios diagnósticos pendientes del mismo tema, se puede conservar el más reciente; los anteriores se cierran sin borrar su trazabilidad.
+La detección de diagnósticos duplicados se aplica al identificador de estudiante activo: si tiene varios diagnósticos pendientes del mismo tema, puede conservar el más reciente; los anteriores se cierran sin borrar su trazabilidad. El identificador organiza el progreso, pero no es una cuenta autenticada.
 
 ## 12. Evaluación
 
