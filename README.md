@@ -25,9 +25,9 @@ El recorrido principal es:
 
 1. La persona indica cuántas horas semanales puede dedicar a Gobernanza de Datos.
 2. Durante el diagnóstico, el agente decide el orden de las tools y recupera materiales y preguntas antes de finalizar. Si intenta terminar antes, el runtime le pide completar lo que falta.
-3. La persona responde las preguntas y el agente propone un plan semanal fundamentado en los materiales consultados.
+3. La persona responde las preguntas; el agente presenta un diagnóstico breve, una recomendación y un plan semanal fundamentado en los materiales consultados.
 4. El plan queda pendiente. La persona puede modificar el objetivo, aprobarlo o rechazarlo.
-5. Solo después de aprobarlo se guarda como plan activo. El avance se conserva en SQLite y puede retomarse usando el mismo identificador de estudiante.
+5. Solo después de aprobarlo se guarda como plan activo. El diagnóstico y la recomendación son orientativos; una vez aprobado, el plan no se modifica. El avance se conserva en SQLite y puede retomarse usando el mismo identificador de estudiante.
 
 ## 6. Arquitectura
 
@@ -62,6 +62,7 @@ La skill está en `skills/exam-coach/SKILL.md` y se carga para las decisiones de
 - **RAG:** no se incorpora un vector store. Para esta base pequeña y curada, la búsqueda léxica es suficiente y más sencilla de evaluar; se limita a coincidencia de términos.
 - **Persistencia:** SQLite, con separación entre propuesta pendiente y plan aprobado.
 - **Human-in-the-Loop:** cada propuesta tiene versión y hash. Editar el objetivo crea una versión nueva que requiere aprobación; aprobar una versión obsoleta se rechaza. Rechazar no crea un plan activo.
+- **Diagnóstico:** el agente entrega un resumen de hasta 45 palabras y una recomendación breve basada en las respuestas. Ambos se muestran antes y después de aprobar el plan; no alteran las semanas aprobadas.
 - **Evaluación:** tests de tools, ciclo del agente y estados HITL; dataset de casos y evaluación de contrato offline. La evaluación offline usa decisiones de modelo simuladas y no mide la calidad de Gemini en vivo.
 
 ## 8. Instalación
@@ -69,8 +70,8 @@ La skill está en `skills/exam-coach/SKILL.md` y se carga para las decisiones de
 Requisitos: Python 3.10 o posterior.
 
 ```bash
-git clone <URL_DEL_REPOSITORIO>
-cd <DIRECTORIO_DEL_REPOSITORIO>
+git clone https://github.com/MIFFERNET/tfi-agentes-dama.git
+cd tfi-agentes-dama
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
@@ -108,8 +109,10 @@ La aplicación queda disponible en la URL local que informa Streamlit. El archiv
 1. Ingresar un nombre o identificador estable para recuperar el progreso. Si ya hay un plan aprobado, se muestra al ingresar; los diagnósticos pendientes quedan contraídos para no volver a presentar las preguntas de inmediato.
 2. Indicar las horas semanales disponibles y preparar el diagnóstico del tema habilitado.
 3. Responder las preguntas que propone el agente.
-4. Revisar la propuesta. Para cambiar su duración, indicar la cantidad de semanas y generar una nueva versión; se puede agregar una instrucción sobre otros ajustes.
+4. Revisar el diagnóstico breve y la recomendación, además de la propuesta semanal. Antes de aprobar, se puede cambiar la duración o pedir otros ajustes, que generan una nueva versión.
 5. Aprobar la versión revisada para guardarla, o rechazarla. El plan aprobado permite actualizar las semanas completadas en sesiones posteriores.
+
+Ejemplo reproducible: iniciar con 3 horas semanales; explicar que la gobernanza alinea decisiones y responsabilidades; diferenciar que el Data Owner aprueba definiciones y reglas, mientras el Data Steward mantiene metadatos y calidad; y proponer un flujo para aprobar cambios de reglas de negocio. Revisar el diagnóstico y el plan semanal, aprobarlo y registrar una semana completada.
 
 La sección **Trazabilidad del agente** muestra decisiones, tools y resultados persistidos para cada recorrido.
 Si hay varios diagnósticos pendientes del mismo tema, se puede conservar el más reciente; los anteriores se cierran sin borrar su trazabilidad.
@@ -128,7 +131,7 @@ Ejecutar la evaluación offline reproducible:
 PYTHONPATH=src python evals/run_evals.py
 ```
 
-Los casos están en `evals/dataset.jsonl` y los resultados ejecutados en `evals/results.json`. La simulación comprueba el contrato del runtime, la selección esperada de las dos tools, la validación de fuentes, el guardado por aprobación y el registro de trazas. No debe interpretarse como una medición de precisión, latencia o éxito del modelo Gemini real.
+Los casos están en `evals/dataset.jsonl` y los resultados ejecutados en `evals/results.json`. La última ejecución registrada completó 3/3 casos simulados, seleccionó el 100% de las tools esperadas y tuvo 7 llamadas sin errores. La simulación comprueba el contrato del runtime, la validación de fuentes, el guardado por aprobación y el registro de trazas; no mide la calidad de Gemini en vivo ni la preparación real para un examen.
 
 ## 13. Limitaciones
 

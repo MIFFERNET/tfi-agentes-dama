@@ -44,6 +44,20 @@ def _model() -> GeminiClient:
     return GeminiClient()
 
 
+def _show_diagnostic(proposal: StudyPlanProposal) -> None:
+    st.markdown(
+        f"**Diagnóstico orientativo · {proposal.diagnostic_level.capitalize()}**"
+    )
+    st.write(proposal.diagnostic_summary)
+    if proposal.diagnostic_recommendation:
+        st.markdown("**Recomendación del agente**")
+        st.write(proposal.diagnostic_recommendation)
+    st.caption(
+        "Es una orientación basada en tus respuestas, no una calificación oficial. "
+        "Una vez aprobado, el plan permanece sin cambios."
+    )
+
+
 def _requests_daily_schedule(value: str) -> bool:
     normalized = unicodedata.normalize("NFKD", value.casefold())
     normalized = "".join(
@@ -140,7 +154,7 @@ if approved_runs:
             f"**{proposal.topic}** · {proposal.hours_per_week} h/semana · "
             f"{run['completed_weeks']}/{proposal.weeks} semanas completadas"
         )
-        st.write(proposal.diagnostic_summary)
+        _show_diagnostic(proposal)
         st.write(proposal.summary)
         for item in proposal.weekly_plan:
             st.markdown(f"- **Semana {item.week}: {item.focus}.** {item.practice}")
@@ -393,7 +407,7 @@ if learner_id:
         with proposal_display.container():
             st.markdown(f"**{proposal.topic}** · propuesta v{run['proposal_version']}")
             st.caption(run["context"].get("plan_answer", ""))
-            st.write(proposal.diagnostic_summary)
+            _show_diagnostic(proposal)
             st.write(proposal.summary)
             for item in proposal.weekly_plan:
                 st.markdown(f"- **Semana {item.week}: {item.focus}.** {item.practice}")
@@ -429,7 +443,6 @@ if learner_id:
         st.caption("Todavía no hay datos de avance para este identificador.")
     for run in approved_runs:
         proposal = run["proposal"]
-        progress_display = st.empty()
         with st.form(f"progress_{run['run_id']}"):
             completed = st.number_input(
                 "Semanas completadas",
@@ -442,17 +455,18 @@ if learner_id:
             save_progress = st.form_submit_button("Guardar avance")
         if save_progress:
             try:
-                run = store.update_progress(
+                store.update_progress(
                     run["run_id"],
                     completed_weeks=int(completed),
                     actor=learner_id,
                 )
-                st.success("Avance guardado para la próxima sesión.")
             except (ValueError, RunConflictError) as exc:
                 st.error(f"No se pudo guardar el avance: {exc}")
-        with progress_display.container():
-            st.markdown(
-                f"**{proposal.topic}** · "
-                f"{run['completed_weeks']}/{proposal.weeks} semanas completadas"
-            )
+            else:
+                st.session_state["notice"] = "Avance guardado para la próxima sesión."
+                st.rerun()
+        st.markdown(
+            f"**{proposal.topic}** · "
+            f"{run['completed_weeks']}/{proposal.weeks} semanas completadas"
+        )
         _show_trace(run)

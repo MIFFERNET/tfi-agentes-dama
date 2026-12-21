@@ -16,6 +16,7 @@ flowchart LR
     agent -->|preguntas| ui
     ui -->|respuestas| agent
     agent -->|propuesta + fuentes| runtime
+    runtime -->|diagnóstico breve + recomendación| ui
     runtime -->|propuesta pendiente| sqlite[(SQLite)]
     ui -->|editar / aprobar / rechazar| human[Human-in-the-Loop]
     human -->|aprobar versión vigente| sqlite
@@ -31,6 +32,7 @@ flowchart LR
 - El runtime acepta únicamente las tools registradas, valida argumentos y registra observaciones. Una respuesta mal formada termina con un error visible.
 - La búsqueda solo usa la base de conocimiento incluida. Las fuentes que cita el plan deben ser identificadores devueltos por esa tool.
 - La propuesta se persiste como pendiente, separada del plan aprobado. Una edición cambia su versión y su hash; se exige aprobación explícita de esa versión.
+- El diagnóstico es breve y la recomendación orientativa. Tras la aprobación, el plan y sus semanas permanecen sin cambios; solo se actualiza el avance.
 - El rechazo y las aprobaciones quedan en el historial de eventos. El progreso solo puede cambiar para planes aprobados.
 
 ## Estados principales

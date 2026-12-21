@@ -104,6 +104,7 @@ def _full_case(case):
                 "weeks": 2,
                 "diagnostic_level": "intermedio",
                 "diagnostic_summary": "Las respuestas permiten comenzar por conceptos y aplicación.",
+                "diagnostic_recommendation": "Aplicá los conceptos a un caso y justificá las decisiones de gobierno.",
                 "summary": "Consolidar conceptos y aplicarlos a un caso realista.",
                 "weekly_plan": weeks,
                 "source_ids": [source_id],
