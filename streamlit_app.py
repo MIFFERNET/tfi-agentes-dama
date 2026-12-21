@@ -309,9 +309,13 @@ if learner_id:
         st.caption("No hay propuestas pendientes de aprobación.")
     for run in pending_runs:
         proposal = run["proposal"]
+        weeks_key = f"weeks_{run['run_id']}"
+        summary_key = f"summary_{run['run_id']}"
         revision_key = f"revision_{run['run_id']}"
         reset_revision_key = f"reset_revision_{run['run_id']}"
         if st.session_state.pop(reset_revision_key, False):
+            st.session_state[weeks_key] = proposal.weeks
+            st.session_state[summary_key] = proposal.summary
             st.session_state[revision_key] = ""
         with st.form(f"revise_{run['run_id']}"):
             requested_weeks = st.number_input(
@@ -320,12 +324,12 @@ if learner_id:
                 max_value=12,
                 value=proposal.weeks,
                 step=1,
-                key=f"weeks_{run['run_id']}",
+                key=weeks_key,
             )
             edited_summary = st.text_area(
                 "Objetivo del plan (no indiques acá la duración)",
                 value=proposal.summary,
-                key=f"summary_{run['run_id']}",
+                key=summary_key,
             )
             revision_request = st.text_area(
                 "¿Qué más querés ajustar?",
@@ -353,7 +357,10 @@ if learner_id:
                     duration_request = (
                         f"Reorganizá el plan actual para que dure exactamente "
                         f"{int(requested_weeks)} semanas. Conservá sus objetivos "
-                        "esenciales y distribuí las actividades en esas semanas."
+                        "esenciales y distribuí las actividades en esas semanas. "
+                        f"Actualizá también el campo summary para que refleje "
+                        f"exactamente {int(requested_weeks)} semanas; no conserves "
+                        "una duración anterior."
                     )
                     request = (
                         f"Revisá esta propuesta de estudio: {proposal.model_dump_json()}. "
@@ -375,7 +382,6 @@ if learner_id:
                         raise RuntimeError("El agente finalizó sin entregar una propuesta revisada.")
                     revised_proposal = StudyPlanProposal.model_validate({
                         **result.proposal.model_dump(mode="json"),
-                        "summary": edited_summary.strip(),
                     })
                     revised = store.revise_pending_proposal(
                         run["run_id"],
@@ -388,13 +394,12 @@ if learner_id:
                         usage=result.usage,
                         actor=learner_id,
                     )
-                    st.success(
+                    st.session_state["notice"] = (
                         f"Se generó la propuesta v{revised['proposal_version']}. "
                         "Revisala antes de aprobar."
                     )
                     st.session_state[reset_revision_key] = True
-                    run = store.get_run(run["run_id"])
-                    proposal = run["proposal"]
+                    st.rerun()
                 except AgentProtocolError:
                     st.error(
                         "No pude generar una versión compatible con el formato semanal. "
