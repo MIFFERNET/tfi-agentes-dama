@@ -26,6 +26,7 @@ class StudyPlanProposal(StrictModel):
     weeks: int = Field(ge=1, le=12)
     diagnostic_level: Literal["inicial", "intermedio", "avanzado"]
     diagnostic_summary: str = Field(min_length=10)
+    diagnostic_recommendation: str | None = Field(default=None, min_length=10, max_length=500)
     summary: str = Field(min_length=10)
     weekly_plan: list[WeeklyStudyItem] = Field(min_length=1, max_length=12)
     source_ids: list[str] = Field(min_length=1)

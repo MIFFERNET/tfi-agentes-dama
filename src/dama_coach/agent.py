@@ -137,8 +137,12 @@ def run_agent(
                 "en el orden que prefieras; antes de finalizar, recuperá al menos una "
                 "fuente y preguntas, y copiá las preguntas exactamente como las devolvió "
                 "la tool. Durante plan, finalizá con result_kind='plan' y un plan DAMA "
-                "fundamentado en fuentes recuperadas. Si expected_weeks está informado, "
-                "el plan debe tener exactamente esa cantidad de semanas."
+                "fundamentado en fuentes recuperadas. Incluí un diagnostic_summary de "
+                "hasta 45 palabras y una diagnostic_recommendation concreta de hasta "
+                "45 palabras, basada en las respuestas y el material. diagnostic_level "
+                "debe ser exactamente 'inicial', 'intermedio' o 'avanzado'; no agregues "
+                "subniveles y expresá los matices en diagnostic_summary. Si expected_weeks "
+                "está informado, el plan debe tener exactamente esa cantidad de semanas."
             ),
             "skill": skill,
             "decision_format": {
@@ -177,7 +181,8 @@ def run_agent(
                             "hours_per_week": 3,
                             "weeks": 1,
                             "diagnostic_level": "intermedio",
-                            "diagnostic_summary": "Comprende conceptos básicos y requiere práctica.",
+                            "diagnostic_summary": "Nivel intermedio: diferencia roles; necesita practicar cómo aplicarlos a un caso concreto.",
+                            "diagnostic_recommendation": "Antes de avanzar, asigná roles de gobierno a un caso de negocio y justificá cada decisión.",
                             "summary": "Aplicar los conceptos del tema a un caso.",
                             "weekly_plan": [
                                 {
@@ -205,7 +210,32 @@ def run_agent(
                 "output_tokens": getattr(generated, "output_tokens", 0),
             })
 
-        decision = _decode_decision(generated_text)
+        try:
+            decision = _decode_decision(generated_text)
+        except AgentProtocolError as exc:
+            if stage != "plan":
+                raise
+            feedback = (
+                f"El plan no cumple el esquema: {exc}. Corregí el JSON y elegí "
+                "diagnostic_level exactamente entre 'inicial', 'intermedio' y "
+                "'avanzado'. No uses niveles compuestos; describí el matiz en "
+                "diagnostic_summary."
+            )
+            last_guard_error = (
+                "No pude generar un plan válido. El diagnóstico sigue pendiente; "
+                "volvé a intentarlo."
+            )
+            observations.append({
+                "tool": "runtime_guard",
+                "ok": False,
+                "error": feedback,
+            })
+            trace.append({
+                "step": step,
+                "event": "guard",
+                "error": feedback,
+            })
+            continue
         trace.append({
             "step": step,
             "event": "decision",
@@ -289,6 +319,12 @@ def run_agent(
 
         if decision.plan is None:
             raise AgentProtocolError("La respuesta final debe incluir un plan")
+        if len(decision.plan.diagnostic_summary.split()) > 45:
+            raise AgentProtocolError("El diagnóstico debe ser breve: máximo 45 palabras")
+        if not decision.plan.diagnostic_recommendation:
+            raise AgentProtocolError("La propuesta debe incluir una recomendación basada en el diagnóstico")
+        if len(decision.plan.diagnostic_recommendation.split()) > 45:
+            raise AgentProtocolError("La recomendación debe ser breve: máximo 45 palabras")
         if expected_topic and decision.plan.topic.strip().casefold() != expected_topic.strip().casefold():
             raise AgentProtocolError("El plan cambió el tema solicitado")
         if (
@@ -315,6 +351,6 @@ def run_agent(
             usage=usage,
         )
 
-    raise AgentProtocolError(
-        last_guard_error or "El agente alcanzó el máximo de pasos sin finalizar"
-    )
+    if stage == "plan" and last_guard_error:
+        raise AgentProtocolError(last_guard_error)
+    raise AgentProtocolError(last_guard_error or "El agente alcanzó el máximo de pasos sin finalizar")

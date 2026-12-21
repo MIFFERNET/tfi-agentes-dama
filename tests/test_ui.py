@@ -52,6 +52,7 @@ def _seed_pending_plan(database_path, learner_id, weeks=4):
         weeks=weeks,
         diagnostic_level="inicial",
         diagnostic_summary="Necesita comenzar por conceptos y ejemplos.",
+        diagnostic_recommendation="Practicá identificando responsables y decisiones en un caso real.",
         summary="Construir una comprensión inicial de gobernanza de datos.",
         weekly_plan=[
             WeeklyStudyItem(
@@ -162,6 +163,7 @@ def test_ui_shows_approved_plan_and_collapses_pending_diagnosis(tmp_path, monkey
         weeks=1,
         diagnostic_level="intermedio",
         diagnostic_summary="Comprende los conceptos básicos del tema.",
+        diagnostic_recommendation="Aplicá los roles a un caso y explicá quién responde por cada decisión.",
         summary="Aplicar los conceptos de gobernanza a un caso real.",
         weekly_plan=[
             WeeklyStudyItem(
@@ -195,6 +197,8 @@ def test_ui_shows_approved_plan_and_collapses_pending_diagnosis(tmp_path, monkey
     assert not app.exception
     assert any("Tu plan de estudio aprobado" in item.value for item in app.subheader)
     assert any(proposal.summary in item.value for item in app.markdown)
+    assert any("Diagnóstico orientativo · Intermedio" in item.value for item in app.markdown)
+    assert any(proposal.diagnostic_recommendation in item.value for item in app.markdown)
     assert any(
         "Semana 1: Roles de gobierno" in item.value
         for item in app.markdown
@@ -205,6 +209,10 @@ def test_ui_shows_approved_plan_and_collapses_pending_diagnosis(tmp_path, monkey
         if item.label.startswith("Continuar diagnóstico pendiente")
     )
     assert not pending_expander.proto.expanded
+    assert not any(
+        item.label == "Generar nueva versión para revisar"
+        for item in app.button
+    )
 
 
 def test_ui_asks_for_duration_when_revising_pending_proposal(tmp_path, monkeypatch):
@@ -233,6 +241,7 @@ def test_ui_asks_for_duration_when_revising_pending_proposal(tmp_path, monkeypat
         weeks=4,
         diagnostic_level="inicial",
         diagnostic_summary="Necesita comenzar por conceptos y ejemplos.",
+        diagnostic_recommendation="Practicá identificando responsables y decisiones en un caso real.",
         summary="Construir una comprensión inicial de gobernanza de datos.",
         weekly_plan=[
             WeeklyStudyItem(week=week, focus=f"Foco {week}", practice=f"Práctica para la semana {week}.")
@@ -264,6 +273,8 @@ def test_ui_asks_for_duration_when_revising_pending_proposal(tmp_path, monkeypat
         item.label == "Generar nueva versión para revisar"
         for item in app.button
     )
+    assert any("Diagnóstico orientativo · Inicial" in item.value for item in app.markdown)
+    assert any("Recomendación del agente" in item.value for item in app.markdown)
 
 
 def test_ui_approval_callback_refreshes_the_page_without_forced_rerun(
@@ -310,7 +321,7 @@ def test_ui_rejection_callback_refreshes_the_page_without_forced_rerun(
     )
 
 
-def test_ui_progress_form_saves_and_refreshes_without_forced_rerun(
+def test_ui_progress_form_saves_and_refreshes_the_approved_plan(
     tmp_path, monkeypatch
 ):
     database_path = tmp_path / "study.sqlite"
@@ -411,6 +422,7 @@ def test_ui_regenerates_two_week_plan_without_replacing_revision_form(tmp_path, 
                 "weeks": 2,
                 "diagnostic_level": "inicial",
                 "diagnostic_summary": "Necesita comenzar por conceptos y ejemplos.",
+                "diagnostic_recommendation": "Practicá identificando responsables en un caso de negocio.",
                 "summary": "Construir una comprensión inicial de gobernanza de datos.",
                 "weekly_plan": [
                     {"week": 1, "focus": "Conceptos", "practice": "Definir un caso."},
@@ -502,6 +514,7 @@ def test_ui_shows_friendly_message_for_invalid_agent_plan_schema(tmp_path, monke
                 "weeks": 3,
                 "diagnostic_level": "inicial",
                 "diagnostic_summary": "Necesita comenzar por conceptos y ejemplos.",
+                "diagnostic_recommendation": "Practicá identificando responsables en un caso de negocio.",
                 "summary": "Construir una comprensión inicial de gobernanza de datos.",
                 "weekly_plan": [
                     {

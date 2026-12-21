@@ -23,12 +23,14 @@ GOVERNANCE_SOURCE_ID = search_material(
 class ScriptedModel:
     def __init__(self, decisions):
         self.decisions = list(decisions)
+        self.prompts = []
 
     def generate_json(self, prompt, *, system_instruction):
         assert prompt
         assert system_instruction
         if not self.decisions:
             raise AssertionError("El agente hizo más llamadas al modelo de las esperadas")
+        self.prompts.append(prompt)
         return json.dumps(self.decisions.pop(0), ensure_ascii=False)
 
 
@@ -62,6 +64,7 @@ def _plan_decisions(topic):
                 "weeks": 2,
                 "diagnostic_level": "intermedio",
                 "diagnostic_summary": "Explica conceptos básicos y conviene practicar su aplicación.",
+                "diagnostic_recommendation": "Aplicá los roles de gobierno a un caso real y justificá cada responsabilidad.",
                 "summary": "Aplicar los conceptos del tema a situaciones de negocio.",
                 "weekly_plan": [
                     {"week": 1, "focus": "Conceptos y roles", "practice": "Mapear roles y decisiones en un caso."},
@@ -127,6 +130,128 @@ def test_agent_selects_tools_and_validates_retrieved_evidence():
     assert selected_tools == {"search_material", "get_diagnostic_questions"}
     assert plan.proposal is not None
     assert plan.proposal.source_ids == expected_source_ids
+    assert plan.proposal.diagnostic_recommendation
+    assert len(plan.proposal.diagnostic_summary.split()) <= 45
+
+
+def test_agent_requires_brief_diagnosis_and_recommendation():
+    topic = "Gobernanza de Datos"
+    diagnosis = run_agent(
+        f"Diagnosticar {topic}",
+        ScriptedModel(_diagnosis_decisions(topic)),
+        stage="diagnosis",
+        kb_path=KB_PATH,
+        skill_path=SKILL_PATH,
+    )
+    diagnostic_answers = {"governance-purpose": "Alinear decisiones y responsabilidades."}
+
+    missing_recommendation = _plan_decisions(topic)
+    missing_recommendation[-1]["plan"].pop("diagnostic_recommendation")
+    with pytest.raises(AgentProtocolError, match="recomendación"):
+        run_agent(
+            f"Proponer un plan de estudio para {topic}",
+            ScriptedModel(missing_recommendation),
+            stage="plan",
+            prior_observations=diagnosis.observations,
+            diagnostic_answers=diagnostic_answers,
+            expected_topic=topic,
+            expected_hours_per_week=3,
+            kb_path=KB_PATH,
+            skill_path=SKILL_PATH,
+        )
+
+    long_diagnosis = _plan_decisions(topic)
+    long_diagnosis[-1]["plan"]["diagnostic_summary"] = " ".join(
+        ["diagnostico"] * 46
+    )
+    with pytest.raises(AgentProtocolError, match="máximo 45 palabras"):
+        run_agent(
+            f"Proponer un plan de estudio para {topic}",
+            ScriptedModel(long_diagnosis),
+            stage="plan",
+            prior_observations=diagnosis.observations,
+            diagnostic_answers=diagnostic_answers,
+            expected_topic=topic,
+            expected_hours_per_week=3,
+            kb_path=KB_PATH,
+            skill_path=SKILL_PATH,
+        )
+
+    long_recommendation = _plan_decisions(topic)
+    long_recommendation[-1]["plan"]["diagnostic_recommendation"] = " ".join(
+        ["claro"] * 46
+    )
+    with pytest.raises(AgentProtocolError, match="recomendación debe ser breve"):
+        run_agent(
+            f"Proponer un plan de estudio para {topic}",
+            ScriptedModel(long_recommendation),
+            stage="plan",
+            prior_observations=diagnosis.observations,
+            diagnostic_answers=diagnostic_answers,
+            expected_topic=topic,
+            expected_hours_per_week=3,
+            kb_path=KB_PATH,
+            skill_path=SKILL_PATH,
+        )
+
+
+def test_agent_recovers_when_model_returns_a_compound_diagnostic_level():
+    topic = "Gobernanza de Datos"
+    diagnosis = run_agent(
+        f"Diagnosticar {topic}",
+        ScriptedModel(_diagnosis_decisions(topic)),
+        stage="diagnosis",
+        kb_path=KB_PATH,
+        skill_path=SKILL_PATH,
+    )
+    invalid_decisions = _plan_decisions(topic)
+    invalid_decisions[-1]["plan"]["diagnostic_level"] = "intermedio-bajo"
+    valid_plan = _plan_decisions(topic)[-1]
+    model = ScriptedModel([
+        invalid_decisions[0],
+        invalid_decisions[-1],
+        valid_plan,
+    ])
+
+    result = run_agent(
+        f"Proponer un plan de estudio para {topic}",
+        model,
+        stage="plan",
+        prior_observations=diagnosis.observations,
+        diagnostic_answers={"governance-purpose": "Alinear decisiones y responsabilidades."},
+        expected_topic=topic,
+        expected_hours_per_week=3,
+        kb_path=KB_PATH,
+        skill_path=SKILL_PATH,
+    )
+
+    assert result.proposal is not None
+    assert result.proposal.diagnostic_level == "intermedio"
+    assert any(event["event"] == "guard" for event in result.trace)
+    retry_prompt = json.loads(model.prompts[-1])
+    feedback = retry_prompt["observations"][-1]["error"]
+    assert "intermedio-bajo" in feedback
+    assert "'inicial', 'intermedio' y 'avanzado'" in feedback
+    assert not model.decisions
+
+
+def test_legacy_plan_without_recommendation_remains_readable():
+    legacy_data = {
+        "topic": "Gobernanza de Datos",
+        "hours_per_week": 3,
+        "weeks": 1,
+        "diagnostic_level": "inicial",
+        "diagnostic_summary": "Necesita practicar los conceptos fundamentales.",
+        "summary": "Comprender los fundamentos de gobernanza.",
+        "weekly_plan": [
+            {"week": 1, "focus": "Conceptos", "practice": "Explicar un caso de negocio."}
+        ],
+        "source_ids": [GOVERNANCE_SOURCE_ID],
+    }
+
+    proposal = StudyPlanProposal.model_validate(legacy_data)
+
+    assert proposal.diagnostic_recommendation is None
 
 
 def test_agent_accepts_tool_decision_wrapped_in_tool_key():
@@ -431,11 +556,33 @@ def test_hitl_edit_requires_new_approval_and_persists_progress(tmp_path):
         expected_hash=edited["proposal_hash"],
         actor="alumna-1",
     )
+    with pytest.raises(RunConflictError):
+        store.edit_proposal(
+            run_id,
+            expected_version=approved["proposal_version"],
+            expected_hash=approved["proposal_hash"],
+            changes={"summary": "Cambiar el plan luego de haberlo aprobado."},
+            actor="alumna-1",
+        )
+    with pytest.raises(RunConflictError):
+        store.revise_pending_proposal(
+            run_id,
+            proposal,
+            expected_version=approved["proposal_version"],
+            expected_hash=approved["proposal_hash"],
+            plan_answer="Intento de revisión posterior.",
+            observations=[],
+            trace=[],
+            usage=[],
+            actor="alumna-1",
+        )
+    unchanged = store.get_run(run_id)
     updated = store.update_progress(run_id, completed_weeks=1, actor="alumna-1")
 
     assert approved["status"] == "approved"
     assert approved["proposal"].hours_per_week == 3
     assert repeated["plan_id"] == approved["plan_id"]
+    assert unchanged["proposal"] == approved["proposal"]
     assert updated["completed_weeks"] == 1
     assert updated["context"]["diagnosis_answer"] == diagnosis.answer
     assert updated["context"]["diagnostic_answers"]["governance-purpose"]
