@@ -108,6 +108,10 @@ def test_ui_requests_name_and_hours_and_cleans_duplicate_diagnoses(tmp_path, mon
         "Esta base local tiene un diagnóstico pendiente" in item.value
         for item in app.warning
     )
+    assert any(
+        "identificador «estudiante-01»" in item.value
+        for item in app.warning
+    )
     assert not app.text_area
     assert any(
         button.label == "Conservar el diagnóstico más reciente"
@@ -131,6 +135,49 @@ def test_ui_requests_name_and_hours_and_cleans_duplicate_diagnoses(tmp_path, mon
     assert not app.exception
     assert len(pending) == 1
     assert len(app.text_area) == len(questions)
+
+
+def test_ui_duplicate_diagnoses_are_scoped_to_the_active_learner(
+    tmp_path, monkeypatch
+):
+    database_path = tmp_path / "study.sqlite"
+    monkeypatch.setenv("STUDY_PROGRESS_PATH", str(database_path))
+    store = StudyPlanStore(database_path)
+    questions = [
+        DiagnosticQuestion.model_validate(question)
+        for question in get_diagnostic_questions("Gobernanza de Datos")["questions"]
+    ]
+
+    for _ in range(2):
+        store.create_diagnosis(
+            learner_id="AA",
+            topic="Gobernanza de Datos",
+            hours_per_week=3,
+            diagnosis_answer="Respondé estas preguntas para orientar el plan.",
+            questions=questions,
+            source_ids=["dama_kb.md#1-definicion-y-proposito"],
+            observations=[],
+            trace=[],
+            usage=[],
+        )
+
+    app = AppTest.from_file(str(ROOT / "streamlit_app.py"))
+    app.session_state["learner_id"] = "AB"
+    app.run()
+
+    assert not app.exception
+    assert not any(
+        "diagnósticos pendientes duplicados" in item.value
+        for item in app.warning
+    )
+    assert not any(
+        button.label == "Conservar el diagnóstico más reciente"
+        for button in app.button
+    )
+    prepare_button = next(
+        button for button in app.button if button.label == "Preparar preguntas"
+    )
+    assert not prepare_button.disabled
 
 
 def test_ui_shows_approved_plan_and_collapses_pending_diagnosis(tmp_path, monkeypatch):
