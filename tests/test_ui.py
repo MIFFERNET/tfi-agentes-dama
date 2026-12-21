@@ -364,7 +364,7 @@ def test_ui_progress_form_saves_and_refreshes_the_approved_plan(
     assert any("2/4 semanas completadas" in item.value for item in app.markdown)
 
 
-def test_ui_regenerates_two_week_plan_without_replacing_revision_form(tmp_path, monkeypatch):
+def test_ui_replans_two_week_plan_and_refreshes_revision_form(tmp_path, monkeypatch):
     database_path = tmp_path / "study.sqlite"
     monkeypatch.setenv("STUDY_PROGRESS_PATH", str(database_path))
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
@@ -435,7 +435,7 @@ def test_ui_regenerates_two_week_plan_without_replacing_revision_form(tmp_path, 
                 "diagnostic_level": "inicial",
                 "diagnostic_summary": "Necesita comenzar por conceptos y ejemplos.",
                 "diagnostic_recommendation": "Practicá identificando responsables en un caso de negocio.",
-                "summary": "Construir una comprensión inicial de gobernanza de datos.",
+                "summary": "Plan de 2 semanas para aplicar conceptos y roles.",
                 "weekly_plan": [
                     {"week": 1, "focus": "Conceptos", "practice": "Definir un caso."},
                     {"week": 2, "focus": "Roles", "practice": "Asignar responsables."},
@@ -470,14 +470,13 @@ def test_ui_regenerates_two_week_plan_without_replacing_revision_form(tmp_path, 
     assert updated["proposal_version"] == 2
     assert updated["proposal"].weeks == 2
     assert len(updated["proposal"].weekly_plan) == 2
+    assert updated["proposal"].summary == "Plan de 2 semanas para aplicar conceptos y roles."
     assert app.session_state[f"weeks_{run_id}"] == 2
+    assert app.session_state[f"summary_{run_id}"] == updated["proposal"].summary
+    assert app.session_state[f"revision_{run_id}"] == ""
     assert any("propuesta v2" in item.value for item in app.markdown)
     assert any("Semana 2: Roles" in item.value for item in app.markdown)
     assert any("Se generó la propuesta v2" in item.value for item in app.success)
-
-    app.run()
-    assert app.session_state[f"revision_{run_id}"] == ""
-
 
 def test_ui_declines_daily_schedule_without_changing_proposal(tmp_path, monkeypatch):
     database_path = tmp_path / "study.sqlite"
