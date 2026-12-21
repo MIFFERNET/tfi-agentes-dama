@@ -174,11 +174,20 @@ duplicate_topics = {
     topic_key for topic_key, count in pending_topic_counts.items() if count > 1
 }
 if duplicate_topics:
+    duplicate_topic_names = sorted({
+        run["topic"].strip()
+        for run in pending_diagnosis_runs
+        if run["topic"].strip().casefold() in duplicate_topics
+    })
     st.warning(
-        "Hay diagnósticos duplicados pendientes. Para evitar responder preguntas repetidas, "
-        "se conservará el más reciente por tema."
+        f"El identificador «{learner_id}» tiene diagnósticos pendientes duplicados "
+        f"para {', '.join(duplicate_topic_names)}. Si elegís conservar, se mantendrá "
+        "el más reciente por tema."
     )
-    if st.button("Conservar el diagnóstico más reciente", key="supersede_duplicate_diagnoses"):
+    if st.button(
+        "Conservar el diagnóstico más reciente",
+        key=f"supersede_duplicate_diagnoses_{learner_id}",
+    ):
         closed_count = store.supersede_duplicate_diagnoses(learner_id)
         st.session_state["notice"] = (
             f"Se cerraron {closed_count} diagnósticos duplicados sin borrar su trazabilidad."
