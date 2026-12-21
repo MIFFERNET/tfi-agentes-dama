@@ -298,6 +298,18 @@ def test_ui_approval_callback_refreshes_the_page_without_forced_rerun(
     assert any("Plan aprobado y guardado" in item.value for item in app.success)
     assert any("Semana 1: Foco 1" in item.value for item in app.markdown)
 
+    next(
+        item for item in app.number_input if item.label == "Semanas completadas"
+    ).set_value(1)
+    next(
+        item for item in app.form_submit_button if item.label == "Guardar avance"
+    ).click().run()
+
+    updated = store.get_run(run_id)
+    assert not app.exception
+    assert updated["completed_weeks"] == 1
+    assert sum("1/4 semanas completadas" in item.value for item in app.markdown) == 2
+
 
 def test_ui_rejection_callback_refreshes_the_page_without_forced_rerun(
     tmp_path, monkeypatch
