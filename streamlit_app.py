@@ -309,7 +309,6 @@ if learner_id:
         st.caption("No hay propuestas pendientes de aprobación.")
     for run in pending_runs:
         proposal = run["proposal"]
-        proposal_display = st.empty()
         revision_key = f"revision_{run['run_id']}"
         reset_revision_key = f"reset_revision_{run['run_id']}"
         if st.session_state.pop(reset_revision_key, False):
@@ -404,14 +403,13 @@ if learner_id:
                 except Exception as exc:
                     st.error(f"No se pudo generar la nueva versión: {exc}")
 
-        with proposal_display.container():
-            st.markdown(f"**{proposal.topic}** · propuesta v{run['proposal_version']}")
-            st.caption(run["context"].get("plan_answer", ""))
-            _show_diagnostic(proposal)
-            st.write(proposal.summary)
-            for item in proposal.weekly_plan:
-                st.markdown(f"- **Semana {item.week}: {item.focus}.** {item.practice}")
-            st.caption("Fuentes: " + ", ".join(proposal.source_ids))
+        st.markdown(f"**{proposal.topic}** · propuesta v{run['proposal_version']}")
+        st.caption(run["context"].get("plan_answer", ""))
+        _show_diagnostic(proposal)
+        st.write(proposal.summary)
+        for item in proposal.weekly_plan:
+            st.markdown(f"- **Semana {item.week}: {item.focus}.** {item.practice}")
+        st.caption("Fuentes: " + ", ".join(proposal.source_ids))
 
         approve_col, reject_col = st.columns(2)
         approve_col.button(
